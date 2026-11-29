@@ -775,7 +775,7 @@ $tglJam = fn($t) => $t ? date('d/m H:i', strtotime($t)) : '-';
    /* ---------- MQTT: status dari broker, server tetap jadi cadangan ---------- */
    const MQTT_CFG = <?= json_encode($mqttWeb, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
    const MQTT_SEGAR = 90; // detik; reader mempublikasikan status tiap 30 detik
-   const KUNCI_MQTT = ['versi', 'mode', 'ip', 'rssi', 'antrian', 'flash', 'siswa', 'pn532', 'jam_valid', 'rtc'];
+   const KUNCI_MQTT = ['versi', 'mode', 'ip', 'rssi', 'antrian', 'flash', 'siswa', 'pn532', 'jam_valid', 'rtc', 'uptime'];
    const mqttData = {}; // nama reader -> { online, isi, waktu }
    let mqttTersambung = false;
 
@@ -845,6 +845,15 @@ $tglJam = fn($t) => $t ? date('d/m H:i', strtotime($t)) : '-';
       });
    }
 
+   // Lama aktif sejak reader terakhir menyala: "45 dtk", "12 mnt", "3 jam 5 mnt", "2 hari 4 jam"
+   function teksDurasi(detik) {
+      detik = Math.max(0, Math.floor(detik));
+      if (detik < 60) return detik + ' dtk';
+      if (detik < 3600) return Math.floor(detik / 60) + ' mnt';
+      if (detik < 86400) return Math.floor(detik / 3600) + ' jam ' + Math.floor(detik % 3600 / 60) + ' mnt';
+      return Math.floor(detik / 86400) + ' hari ' + Math.floor(detik % 86400 / 3600) + ' jam';
+   }
+
    function tampilkanReader(list) {
       if (list !== dataReader.list) { dataReader.list = list; dataReader.dimuat = Date.now(); }
       const tambahan = Math.floor((Date.now() - dataReader.dimuat) / 1000);
@@ -861,11 +870,15 @@ $tglJam = fn($t) => $t ? date('d/m H:i', strtotime($t)) : '-';
          if (on) online++;
          const baris1 = [r.versi ? 'V' + escHtml(r.versi) : '', r.mode ? 'mode ' + escHtml(MODE_LABEL[r.mode] || r.mode) : '',
             r.ip ? escHtml(r.ip) : '', teksSinyal(r.rssi), +r.interval_status > 0 ? 'lapor ' + (+r.interval_status) + ' dtk' : ''].filter(Boolean).join(' · ');
+         // uptime dikirim saat laporan; selama online ditambah waktu sejak laporan itu
+         const aktif = (r.laporan && +r.uptime > 0) ? (+r.uptime) + (on ? Math.max(0, +s.lalu) : 0) : -1;
          const baris2 = r.laporan
-            ? ['antrian ' + (+r.antrian), 'flash ' + (+r.flash) + '%', (+r.siswa) + ' siswa'].join(' · ')
+            ? [aktif >= 0 ? (on ? 'aktif ' : 'sempat aktif ') + teksDurasi(aktif) : '',
+               'antrian ' + (+r.antrian), 'flash ' + (+r.flash) + '%', (+r.siswa) + ' siswa'].filter(Boolean).join(' · ')
             : 'Firmware belum mengirim laporan status (perbarui ke V1.14+)';
          const catatan = [];
          if (r.laporan && r.metode === 'mqtt' && +r.mqtt_ok === 0 && s.sumber === 'server') catatan.push('<span class="nfc-badge warn">MQTT belum tersambung, memakai HTTP</span>');
+         if (on && aktif >= 0 && aktif < 600) catatan.push('<span class="nfc-badge info">Baru menyala / restart</span>');
          if (r.laporan && +r.pn532 === 0) catatan.push('<span class="nfc-badge bad">PN532 tidak terdeteksi</span>');
          if (r.laporan && +r.jam_valid === 0) catatan.push('<span class="nfc-badge warn">Jam belum diset</span>');
          if (r.laporan && r.rtc === 'tidak_ada') catatan.push('<span class="nfc-badge bad">RTC tidak terdeteksi</span>');
