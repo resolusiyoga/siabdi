@@ -14,104 +14,186 @@ $labelJenis = ['masuk' => 'Masuk', 'dzuhur' => 'Dzuhur', 'ashar' => 'Ashar', 'pu
 $namaKelas = fn($r) => trim(($r['kelas'] ?? '') . ' ' . ($r['jurusan'] ?? '')) ?: '-';
 $jam = fn($t) => substr($t, 0, 5);
 $tglJam = fn($t) => $t ? date('d/m H:i', strtotime($t)) : '-';
+$totalSiswa = count($siswaTanpaKartu) + count($siswaBerkartu);
+$persenKartu = $totalSiswa > 0 ? (int) round(count($siswaBerkartu) / $totalSiswa * 100) : 0;
 ?>
 <style>
-   .nfc { --hijau: #386C0B; --hijau-tua: #293F14; --hijau-muda: #eef6e7; --garis: #e3e8df; --abu: #6b7468; }
-   .nfc .card { margin-top: 30px; }
-   .nfc .card-header h4 { margin: 0; }
-   .nfc .card-header .card-category { margin: 4px 0 0; }
+   .nfc { --hijau: #386C0B; --hijau-tua: #293F14; --hijau-muda: #eef6e7; --garis: #e4e9e0; --abu: #6b7468; --teks: #22291e; --dasar: #f7f9f5;
+      color: var(--teks); font-size: 14px; }
+   .nfc [hidden] { display: none !important; }
+   .nfc h2, .nfc h3 { margin: 0; letter-spacing: 0; }
+   .nfc h2 { font-size: 16px; font-weight: 500; color: var(--hijau-tua); line-height: 1.4; }
+   .nfc h3 { font-size: 15px; font-weight: 500; color: var(--hijau-tua); }
+   .nfc p { margin: 0; }
+   .nfc .material-icons { font-size: 20px; vertical-align: middle; }
    .nfc-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: .5px; }
-   .nfc-label { font-size: 12px; font-weight: 500; text-transform: uppercase; letter-spacing: .6px; color: var(--abu); margin-bottom: 8px; display: block; }
-   .nfc-langkah { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%;
-      background: var(--hijau); color: #fff; font-size: 12px; font-weight: 500; margin-right: 6px; }
-   .nfc-ikon { font-size: 18px; vertical-align: middle; }
+   .nfc-kecil { font-size: 12px; color: var(--abu); line-height: 1.5; }
 
-   /* Kotak UID */
-   .nfc-uid-box { border: 2px dashed #c9d6bf; border-radius: 12px; padding: 18px 12px; text-align: center; background: #fafcf8; transition: all .2s; }
+   /* Ringkasan */
+   .nfc-ringkasan { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-bottom: 20px; }
+   .nfc-angka { display: flex; gap: 14px; align-items: flex-start; text-align: left; background: #fff; border: 1px solid var(--garis); border-radius: 14px;
+      padding: 16px; cursor: pointer; font: inherit; color: inherit; transition: border-color .15s, box-shadow .15s; }
+   .nfc-angka:hover { border-color: #bcd3a8; box-shadow: 0 4px 14px rgba(41, 63, 20, .08); }
+   .nfc-angka-ikon { width: 40px; height: 40px; border-radius: 10px; background: var(--hijau-muda); color: var(--hijau); display: flex; align-items: center; justify-content: center; flex: none; }
+   .nfc-angka-isi { display: block; min-width: 0; flex: 1; }
+   .nfc-angka-judul { display: block; font-size: 12px; color: var(--abu); }
+   .nfc-angka-nilai { display: block; font-size: 26px; font-weight: 500; line-height: 1.25; color: var(--hijau-tua); }
+   .nfc-angka-nilai small { font-size: 14px; color: var(--abu); font-weight: 400; }
+   .nfc-angka-ket { display: block; font-size: 12px; color: var(--abu); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+   .nfc-angka.perhatian .nfc-angka-ikon { background: #fff1d6; color: #9a6700; }
+   .nfc-angka.bahaya { border-color: #f3b9b9; }
+   .nfc-angka.bahaya .nfc-angka-ikon { background: #fde4e4; color: #b91c1c; }
+   .nfc-angka.bahaya .nfc-angka-ket { color: #b91c1c; }
+   .nfc-batang { display: block; height: 4px; border-radius: 4px; background: #edf0ea; margin: 4px 0; overflow: hidden; }
+   .nfc-batang span { display: block; height: 100%; background: var(--hijau); }
+
+   /* Tab */
+   .nfc-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--garis); margin-bottom: 20px; overflow-x: auto; }
+   .nfc-tab { display: flex; align-items: center; gap: 8px; background: none; border: 0; border-bottom: 3px solid transparent; padding: 10px 14px;
+      font: inherit; color: var(--abu); cursor: pointer; white-space: nowrap; margin-bottom: -1px; }
+   .nfc-tab:hover { color: var(--hijau-tua); }
+   .nfc-tab.aktif { color: var(--hijau); border-bottom-color: var(--hijau); font-weight: 500; }
+   .nfc-hitung { font-size: 11px; font-weight: 500; background: #edf0ea; color: var(--abu); border-radius: 10px; padding: 1px 7px; }
+   .nfc-hitung.perhatian { background: #fff1d6; color: #7a5200; }
+
+   /* Panel */
+   .nfc-panel { background: #fff; border: 1px solid var(--garis); border-radius: 14px; padding: 20px; margin-bottom: 20px; }
+   .nfc-panel-kepala { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+
+   /* Kontrol */
+   .nfc-input, .nfc-pilih { border: 1px solid var(--garis); border-radius: 8px; background-color: #fff; font: inherit; color: var(--teks); height: 40px; padding: 0 12px; outline: none; width: 100%; }
+   .nfc-pilih { -webkit-appearance: none; appearance: none; padding-right: 34px; cursor: pointer; text-overflow: ellipsis;
+      background-image: linear-gradient(45deg, transparent 50%, var(--abu) 50%), linear-gradient(135deg, var(--abu) 50%, transparent 50%);
+      background-position: calc(100% - 17px) 17px, calc(100% - 12px) 17px; background-size: 5px 5px; background-repeat: no-repeat; }
+   .nfc-input:focus, .nfc-pilih:focus { border-color: var(--hijau); box-shadow: 0 0 0 3px rgba(56, 108, 11, .12); }
+   .nfc-tombol { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 40px; padding: 0 16px; border-radius: 8px; border: 1px solid transparent;
+      font: inherit; font-weight: 500; cursor: pointer; white-space: nowrap; background: var(--hijau); color: #fff; transition: background .15s; }
+   .nfc-tombol:hover { background: var(--hijau-tua); }
+   .nfc-tombol:disabled { background: #e6eae2; color: #98a291; cursor: not-allowed; }
+   .nfc-tombol.garis { background: #fff; border-color: var(--garis); color: var(--hijau-tua); }
+   .nfc-tombol.garis:hover { background: var(--hijau-muda); border-color: #bcd3a8; }
+   .nfc-tombol.garis:disabled { background: #f6f8f4; color: #98a291; }
+   .nfc-tombol.bahaya { background: #fff; border-color: #f0caca; color: #b91c1c; }
+   .nfc-tombol.bahaya:hover { background: #fde4e4; }
+   .nfc-tombol.kecil { height: 32px; padding: 0 12px; font-size: 13px; }
+   .nfc-tombol.penuh { width: 100%; }
+   .nfc-ikon-tombol { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border: 0; border-radius: 8px; background: transparent; color: #98a291; cursor: pointer; padding: 0; flex: none; }
+   .nfc-ikon-tombol:hover { background: #fde4e4; color: #b91c1c; }
+   .nfc-tautan { background: none; border: 0; padding: 0; font: inherit; font-size: 12px; color: var(--hijau); cursor: pointer; }
+   .nfc-tautan:hover { text-decoration: underline; }
+   .nfc-tombol:focus-visible, .nfc-tab:focus-visible, .nfc-angka:focus-visible, .nfc-siswa:focus-visible { outline: 2px solid var(--hijau); outline-offset: 1px; }
+
+   .nfc-titik { width: 10px; height: 10px; border-radius: 50%; background: #c4c4c4; display: inline-block; flex: none; }
+   .nfc-titik.siap { background: #38A700; box-shadow: 0 0 0 4px rgba(56, 167, 0, .16); }
+   .nfc-titik.proses { background: #f0ad4e; }
+   .nfc-titik.error { background: #e53935; }
+   .nfc-badge { display: inline-block; font-size: 12px; padding: 2px 9px; border-radius: 10px; font-weight: 500; white-space: nowrap; }
+   .nfc-badge.ok { background: #e3f4d8; color: #2c5a08; }
+   .nfc-badge.info { background: #e8eef7; color: #2f4b73; }
+   .nfc-badge.warn { background: #fff1d6; color: #7a5200; }
+   .nfc-badge.bad { background: #fde4e4; color: #9b1c1c; }
+   .nfc-kosong { padding: 28px 16px; text-align: center; color: var(--abu); font-size: 13px; }
+   .nfc-kosong .material-icons { display: block; font-size: 32px; color: #c3cdbb; margin: 0 auto 6px; }
+
+   /* Pendaftaran */
+   .nfc-daftar-tata { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 20px; align-items: start; }
+   .nfc-langkah-tata { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 24px; }
+   .nfc-label { display: flex; align-items: center; gap: 8px; font-weight: 500; color: var(--hijau-tua); margin: 0 0 12px; font-size: 14px; }
+   .nfc-label .nfc-kecil { font-weight: 400; }
+   .nfc-langkah { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; background: var(--hijau); color: #fff; font-size: 12px; }
+   .nfc-uid-box { border: 2px dashed #cbd8c1; border-radius: 12px; padding: 22px 14px; text-align: center; background: var(--dasar); transition: all .2s; min-height: 180px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; }
    .nfc-uid-box.ada { border-style: solid; border-color: var(--hijau); background: var(--hijau-muda); }
    .nfc-uid-box.dipakai { border-style: solid; border-color: #e0a800; background: #fff8e1; }
    .nfc-uid-box .material-icons { font-size: 40px; color: #b7c4ad; }
    .nfc-uid-box.ada .material-icons { color: var(--hijau); }
    .nfc-uid-box.dipakai .material-icons { color: #e0a800; }
-   .nfc-uid-nilai { font-size: 22px; font-weight: 500; color: var(--hijau-tua); margin: 4px 0; word-break: break-all; }
-   .nfc-uid-ket { font-size: 13px; color: var(--abu); }
+   .nfc-uid-nilai { font-size: 20px; font-weight: 500; color: var(--hijau-tua); margin: 8px 0 4px; word-break: break-word; }
+   .nfc-uid-ket { font-size: 12px; color: var(--abu); line-height: 1.5; }
    .nfc-uid-ket.peringatan { color: #8a6100; }
-   .nfc-uid-manual { font-size: 12px; margin-top: 8px; }
-   .nfc-uid-manual input { width: 100%; border: 1px solid var(--garis); border-radius: 6px; padding: 6px 8px; font-size: 13px; outline: none; }
-   .nfc-uid-manual input:focus { border-color: var(--hijau); }
-
-   /* USB */
-   .nfc-usb { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
-   .nfc-usb .btn { margin: 0; }
-   .nfc-titik { width: 10px; height: 10px; border-radius: 50%; background: #c4c4c4; display: inline-block; flex: none; }
-   .nfc-titik.siap { background: #38A700; box-shadow: 0 0 0 4px rgba(56, 167, 0, .18); }
-   .nfc-titik.proses { background: #f0ad4e; }
-   .nfc-titik.error { background: #e53935; }
-   .nfc-usb-status { font-size: 13px; color: var(--abu); }
+   .nfc-usb { margin-top: 10px; }
+   .nfc-usb-baris { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: 12px; color: var(--abu); }
+   .nfc-usb-baris .nfc-usb-status { flex: 1; }
    .nfc-catatan { margin-top: 10px; font-size: 13px; }
-
-   /* Daftar siswa */
-   .nfc-saring { display: flex; gap: 8px; flex-wrap: wrap; }
-   .nfc-saring select { flex: 0 0 auto; border: 1px solid var(--garis); border-radius: 8px; padding: 9px 10px; font-size: 14px; background: #fff; outline: none; }
-   .nfc-saring select:focus { border-color: var(--hijau); box-shadow: 0 0 0 3px rgba(56, 108, 11, .12); }
-   .nfc-cari { position: relative; flex: 1 1 180px; }
-   .nfc-cari .material-icons { position: absolute; left: 10px; top: 9px; color: #9aa596; font-size: 20px; }
-   .nfc-cari input { width: 100%; border: 1px solid var(--garis); border-radius: 8px; padding: 9px 10px 9px 38px; font-size: 14px; outline: none; }
-   .nfc-cari input:focus { border-color: var(--hijau); box-shadow: 0 0 0 3px rgba(56, 108, 11, .12); }
-   .nfc-daftar { border: 1px solid var(--garis); border-radius: 8px; margin-top: 8px; height: 300px; overflow-y: auto; }
-   .nfc-grup { position: sticky; top: 0; background: #f4f7f1; font-size: 12px; font-weight: 500; color: var(--hijau-tua); padding: 5px 12px; border-bottom: 1px solid var(--garis); z-index: 1; }
-   .nfc-siswa { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 12px; cursor: pointer; border-bottom: 1px solid #f1f3ef; font-size: 14px; }
-   .nfc-siswa:hover { background: #f6faf2; }
+   .nfc-saring { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 8px; }
+   .nfc-cari { position: relative; }
+   .nfc-cari > .material-icons { position: absolute; left: 11px; top: 10px; color: #9aa596; pointer-events: none; }
+   .nfc-cari .nfc-input { padding-left: 38px; }
+   .nfc-daftar { border: 1px solid var(--garis); border-radius: 10px; margin-top: 8px; height: 330px; overflow-y: auto; }
+   .nfc-grup { position: sticky; top: 0; background: #f2f6ee; font-size: 12px; font-weight: 500; color: var(--hijau-tua); padding: 6px 12px; border-bottom: 1px solid var(--garis); z-index: 1; }
+   .nfc-siswa { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 9px 12px; cursor: pointer; border-bottom: 1px solid #f1f3ef; }
+   .nfc-siswa:hover { background: var(--dasar); }
    .nfc-siswa.dipilih { background: var(--hijau); color: #fff; }
+   .nfc-siswa small { color: var(--abu); flex: none; font-variant-numeric: tabular-nums; }
    .nfc-siswa.dipilih small { color: #e3f0d6; }
-   .nfc-siswa small { color: var(--abu); flex: none; }
-   .nfc-kosong { padding: 18px; text-align: center; color: var(--abu); font-size: 13px; }
+   .nfc-simpan { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; border-top: 1px solid var(--garis); margin-top: 20px; padding-top: 16px; }
+   .nfc-simpan-teks { color: var(--abu); flex: 1 1 240px; }
+   .nfc-simpan-teks b { color: var(--hijau-tua); }
 
-   .nfc-ringkas { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: space-between;
-      background: #f6f8f4; border-radius: 10px; padding: 10px 12px; margin-top: 16px; }
-   .nfc-ringkas-teks { font-size: 14px; color: var(--abu); }
-   .nfc-ringkas-teks b { color: var(--hijau-tua); }
-   .nfc-ringkas .btn { margin: 0; }
+   /* Kartu baru */
+   .nfc-baru { list-style: none; margin: 0; padding: 0; max-height: 470px; overflow-y: auto; }
+   .nfc-baru li { display: flex; align-items: center; gap: 8px; border: 1px solid var(--garis); border-radius: 10px; padding: 10px 8px 10px 12px; margin-bottom: 8px; }
+   .nfc-baru li.dipilih { border-color: var(--hijau); background: var(--hijau-muda); }
+   .nfc-baru .isi { flex: 1; min-width: 0; }
+   .nfc-baru b { display: block; font-weight: 600; }
+   .nfc-baru form { margin: 0; display: flex; }
 
    /* Tabel */
-   .nfc-tabel { width: 100%; font-size: 14px; border-collapse: collapse; }
-   .nfc-tabel th { font-size: 12px; font-weight: 500; text-transform: uppercase; letter-spacing: .5px; color: var(--abu);
-      border-bottom: 1px solid var(--garis); padding: 8px; position: sticky; top: 0; background: #fff; z-index: 1; }
-   .nfc-tabel td { padding: 9px 8px; border-bottom: 1px solid #f1f3ef; vertical-align: middle; }
-   .nfc-tabel tr:last-child td { border-bottom: 0; }
-   .nfc-gulir { max-height: 380px; overflow-y: auto; }
-   .nfc-badge { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 10px; font-weight: 500; white-space: nowrap; }
-   .nfc-badge.ok { background: #e3f4d8; color: #2c5a08; }
-   .nfc-badge.info { background: #e8eef7; color: #2f4b73; }
-   .nfc-badge.warn { background: #fff1d6; color: #7a5200; }
-   .nfc-badge.bad { background: #fde4e4; color: #9b1c1c; }
-   .nfc-aksi { white-space: nowrap; }
-   .nfc-aksi .btn { margin: 0 0 0 4px; padding: 5px 10px; font-size: 12px; }
-   .nfc-filter { width: 100%; border: 1px solid var(--garis); border-radius: 8px; padding: 8px 10px; font-size: 14px; margin-bottom: 8px; outline: none; }
-   .nfc-filter:focus { border-color: var(--hijau); }
+   .nfc-alat { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+   .nfc-alat .nfc-cari { flex: 1 1 260px; max-width: 420px; }
+   .nfc-alat .nfc-pilih { width: 200px; }
+   .nfc-gulir { max-height: 560px; overflow: auto; }
+   .nfc-tabel { width: 100%; border-collapse: collapse; }
+   .nfc-tabel th { font-size: 12px; font-weight: 500; color: var(--abu); text-align: left; background: var(--dasar); padding: 10px 12px; position: sticky; top: 0; z-index: 1; white-space: nowrap; }
+   .nfc-tabel td { padding: 10px 12px; border-bottom: 1px solid #eff2ec; vertical-align: middle; }
+   .nfc-tabel tbody tr:hover { background: #fbfcfa; }
+   .nfc-tabel .rapat { white-space: nowrap; width: 1%; }
+   .nfc-tabel form { margin: 0; }
 
-   /* Status & jadwal */
-   .nfc-stat { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
-   .nfc-api { display: flex; gap: 6px; align-items: center; background: #f6f8f4; border-radius: 8px; padding: 8px 10px; font-size: 13px; word-break: break-all; }
-   .nfc-api .btn { margin: 0; padding: 4px 8px; flex: none; }
-   .nfc-jadwal { width: 100%; }
-   .nfc-jadwal td { padding: 6px 3px; vertical-align: middle; }
-   .nfc-jadwal td:first-child { font-weight: 500; color: var(--hijau-tua); width: 70px; }
-   .nfc-jadwal .sd { color: var(--abu); font-size: 12px; text-align: center; width: 40px; }
-   .nfc-jadwal input[type=time] { border: 1px solid var(--garis); border-radius: 6px; padding: 5px 6px; width: 100%; font-size: 14px; outline: none; }
-   .nfc-jadwal input[type=time]:focus { border-color: var(--hijau); }
-   .nfc-kecil { font-size: 12px; color: var(--abu); line-height: 1.5; }
-   .nfc-hapus { border: 0; background: transparent; color: #a3aba0; padding: 2px; border-radius: 6px; cursor: pointer; line-height: 0; }
-   .nfc-hapus .material-icons { font-size: 18px; }
-   .nfc-hapus:hover { background: #fde4e4; color: #b91c1c; }
-   .nfc-reader { border: 1px solid var(--garis); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; }
-   .nfc-reader.offline { background: #fafafa; }
-   .nfc-reader-atas { display: flex; align-items: center; gap: 8px; margin-bottom: 2px; }
-   .nfc-reader-atas .lalu { margin-left: auto; }
-   .nfc-reader-peringatan { margin-top: 6px; display: flex; gap: 4px; flex-wrap: wrap; }
-   .nfc-atur label { display: block; font-size: 13px; color: var(--abu); margin: 0 0 4px; }
-   .nfc-broker { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 8px; }
-   .nfc-broker .nfc-titik { margin-top: 4px; }
+   /* Reader */
+   .nfc-reader-daftar { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+   .nfc-reader { background: #fff; border: 1px solid var(--garis); border-radius: 14px; padding: 18px; }
+   .nfc-reader.offline { border-color: #f3b9b9; background: #fffafa; }
+   .nfc-reader-atas { display: flex; align-items: center; gap: 12px; }
+   .nfc-reader-nama { flex: 1; min-width: 0; }
+   .nfc-reader-peringatan { margin-top: 12px; display: flex; gap: 6px; flex-wrap: wrap; }
+   .nfc-metrik { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; background: var(--garis); border: 1px solid var(--garis); border-radius: 10px; overflow: hidden; margin: 14px 0 0; }
+   .nfc-metrik > div { background: #fff; padding: 9px 11px; min-width: 0; }
+   .nfc-metrik > div.lebar { grid-column: 1 / -1; }
+   .nfc-metrik > div.dua { grid-column: span 2; }
+   .nfc-metrik dt { font-size: 11px; font-weight: 400; color: var(--abu); }
+   .nfc-metrik dd { margin: 2px 0 0; font-weight: 500; overflow-wrap: anywhere; }
+   .nfc-metrik dd small { display: block; font-size: 11px; color: var(--abu); font-weight: 400; }
+   .nfc-broker { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+
+   /* Pengaturan */
+   .nfc-atur-tata { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
+   .nfc-jadwal { display: grid; grid-template-columns: 70px minmax(0, 1fr) 28px minmax(0, 1fr); gap: 10px 8px; align-items: center; margin-bottom: 14px; }
+   .nfc-jadwal strong { font-weight: 500; color: var(--hijau-tua); }
+   .nfc-jadwal .sd { text-align: center; color: var(--abu); font-size: 12px; }
+   .nfc-jadwal .batas { color: #98a291; font-size: 12px; padding-left: 12px; }
+   .nfc-bidang { margin-bottom: 14px; }
+   .nfc-bidang label { display: block; font-size: 12px; color: var(--abu); margin: 0 0 4px; }
+   .nfc-api { display: flex; gap: 8px; align-items: center; background: var(--dasar); border: 1px solid var(--garis); border-radius: 8px; padding: 6px 6px 6px 12px; word-break: break-all; }
+   .nfc-api span { flex: 1; font-size: 13px; }
+
+   @media (max-width: 1199px) {
+      .nfc-ringkasan { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .nfc-daftar-tata, .nfc-atur-tata { grid-template-columns: minmax(0, 1fr); }
+   }
+   @media (max-width: 767px) {
+      .nfc-langkah-tata { grid-template-columns: minmax(0, 1fr); }
+      .nfc-panel { padding: 16px; }
+   }
+   @media (max-width: 575px) {
+      .nfc-ringkasan { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+      .nfc-angka { padding: 12px; }
+      .nfc-angka-ikon { display: none; }
+      .nfc-angka-ket { white-space: normal; }
+      .nfc-saring { grid-template-columns: minmax(0, 1fr); }
+      .nfc-reader-daftar { grid-template-columns: minmax(0, 1fr); }
+      .nfc-alat .nfc-pilih { width: 100%; }
+   }
 </style>
 
 <div class="content nfc">
@@ -125,347 +207,399 @@ $tglJam = fn($t) => $t ? date('d/m H:i', strtotime($t)) : '-';
          </div>
       <?php endif; ?>
 
-      <div class="row">
-         <!-- ================= Daftarkan kartu ================= -->
-         <div class="col-12 col-xl-8">
-            <div class="card">
-               <div class="card-header card-header-primary">
-                  <h4 class="card-title"><b>Daftarkan kartu NFC</b></h4>
-                  <p class="card-category">Hubungkan reader lewat USB, tap kartu, pilih siswa, lalu simpan.</p>
-               </div>
-               <div class="card-body">
-                  <form action="<?= base_url('admin/reader-nfc/daftar'); ?>" method="post" id="formDaftar">
-                     <?= csrf_field() ?>
-                     <input type="hidden" name="uid" id="uidDaftar">
-                     <input type="hidden" name="id_siswa" id="idSiswa">
+      <!-- ================= Ringkasan (klik untuk membuka tab) ================= -->
+      <div class="nfc-ringkasan">
+         <button type="button" class="nfc-angka" data-tab="reader" id="angkaReader">
+            <span class="nfc-angka-ikon"><i class="material-icons">sensors</i></span>
+            <span class="nfc-angka-isi">
+               <span class="nfc-angka-judul">Reader online</span>
+               <span class="nfc-angka-nilai" id="statReader">–</span>
+               <span class="nfc-angka-ket" id="statReaderKet"><?= $tabelReaderAda ? 'Memuat...' : 'Status belum tersedia' ?></span>
+            </span>
+         </button>
+         <button type="button" class="nfc-angka" data-tab="kartu">
+            <span class="nfc-angka-ikon"><i class="material-icons">badge</i></span>
+            <span class="nfc-angka-isi">
+               <span class="nfc-angka-judul">Siswa berkartu</span>
+               <span class="nfc-angka-nilai"><?= count($siswaBerkartu); ?> <small>dari <?= $totalSiswa; ?></small></span>
+               <span class="nfc-batang"><span style="width:<?= $persenKartu; ?>%"></span></span>
+               <span class="nfc-angka-ket"><?= count($siswaTanpaKartu); ?> belum punya kartu</span>
+            </span>
+         </button>
+         <button type="button" class="nfc-angka <?= empty($kartuBaru) ? '' : 'perhatian'; ?>" data-tab="daftar">
+            <span class="nfc-angka-ikon"><i class="material-icons">contactless</i></span>
+            <span class="nfc-angka-isi">
+               <span class="nfc-angka-judul">Kartu baru</span>
+               <span class="nfc-angka-nilai"><?= count($kartuBaru); ?></span>
+               <span class="nfc-angka-ket"><?= empty($kartuBaru) ? 'Tidak ada yang menunggu' : 'Menunggu didaftarkan'; ?></span>
+            </span>
+         </button>
+         <button type="button" class="nfc-angka" data-tab="log">
+            <span class="nfc-angka-ikon"><i class="material-icons">today</i></span>
+            <span class="nfc-angka-isi">
+               <span class="nfc-angka-judul">Tap hari ini</span>
+               <span class="nfc-angka-nilai"><?= (int) $tapHariIni; ?></span>
+               <span class="nfc-angka-ket"><?= (int) $tapBerhasilHariIni; ?> tercatat sebagai absen</span>
+            </span>
+         </button>
+      </div>
 
-                     <div class="row">
-                        <!-- Langkah 1: kartu -->
-                        <div class="col-md-5">
-                           <span class="nfc-label"><span class="nfc-langkah">1</span>Kartu</span>
+      <div class="nfc-tabs" role="tablist">
+         <button type="button" role="tab" class="nfc-tab aktif" data-tab="daftar" aria-selected="true">Pendaftaran
+            <?php if (!empty($kartuBaru)) : ?><span class="nfc-hitung perhatian"><?= count($kartuBaru); ?></span><?php endif; ?></button>
+         <button type="button" role="tab" class="nfc-tab" data-tab="kartu" aria-selected="false">Kartu terdaftar <span class="nfc-hitung"><?= count($siswaBerkartu); ?></span></button>
+         <button type="button" role="tab" class="nfc-tab" data-tab="log" aria-selected="false">Log tap <span class="nfc-hitung"><?= (int) $jumlahLog; ?></span></button>
+         <button type="button" role="tab" class="nfc-tab" data-tab="reader" aria-selected="false">Reader <span class="nfc-titik" id="tabReaderTitik"></span></button>
+         <button type="button" role="tab" class="nfc-tab" data-tab="atur" aria-selected="false">Pengaturan</button>
+      </div>
 
-                           <div class="nfc-usb">
-                              <button type="button" class="btn btn-primary btn-sm" id="btnUsb">
-                                 <i class="material-icons nfc-ikon">usb</i> <span id="btnUsbTeks">Hubungkan reader USB</span>
-                              </button>
+      <!-- ================= Pendaftaran ================= -->
+      <section class="nfc-isi" id="panel-daftar" role="tabpanel">
+         <div class="nfc-daftar-tata">
+            <div class="nfc-panel">
+               <form action="<?= base_url('admin/reader-nfc/daftar'); ?>" method="post" id="formDaftar">
+                  <?= csrf_field() ?>
+                  <input type="hidden" name="uid" id="uidDaftar">
+                  <input type="hidden" name="id_siswa" id="idSiswa">
+
+                  <div class="nfc-langkah-tata">
+                     <!-- Langkah 1: kartu -->
+                     <div>
+                        <div class="nfc-label"><span class="nfc-langkah">1</span>Tap kartu</div>
+                        <div class="nfc-uid-box" id="uidBox">
+                           <i class="material-icons">contactless</i>
+                           <div class="nfc-uid-nilai nfc-mono" id="uidTampil">— — — —</div>
+                           <div class="nfc-uid-ket" id="uidKet">Tempelkan kartu ke reader USB, atau pilih dari daftar kartu baru.</div>
+                        </div>
+                        <div class="nfc-usb">
+                           <button type="button" class="nfc-tombol garis penuh" id="btnUsb">
+                              <i class="material-icons">usb</i> <span id="btnUsbTeks">Hubungkan reader USB</span>
+                           </button>
+                           <div class="nfc-usb-baris">
                               <span class="nfc-titik" id="usbTitik"></span>
                               <span class="nfc-usb-status" id="usbStatus">Belum terhubung</span>
+                              <button type="button" class="nfc-tautan" id="lnkManual">Ketik UID manual</button>
                            </div>
-
-                           <div class="nfc-uid-box" id="uidBox">
-                              <i class="material-icons">contactless</i>
-                              <div class="nfc-uid-nilai nfc-mono" id="uidTampil">— — — —</div>
-                              <div class="nfc-uid-ket" id="uidKet">Tempelkan kartu ke reader, atau pilih dari "Kartu baru" di bawah.</div>
+                           <div id="boxManual" style="display:none" class="mt-2">
+                              <input type="text" id="uidManual" class="nfc-input nfc-mono" placeholder="mis. DE AD BE EF" autocomplete="off">
                            </div>
-                           <div class="nfc-uid-manual">
-                              <a href="javascript:void(0)" id="lnkManual">Ketik UID manual</a>
-                              <div id="boxManual" style="display:none" class="mt-1">
-                                 <input type="text" id="uidManual" class="nfc-mono" placeholder="mis. DE AD BE EF" autocomplete="off">
-                              </div>
-                           </div>
-                           <div id="usbInfo"></div>
                         </div>
+                        <div id="usbInfo"></div>
+                     </div>
 
-                        <!-- Langkah 2: siswa -->
-                        <div class="col-md-7 mt-4 mt-md-0">
-                           <span class="nfc-label"><span class="nfc-langkah">2</span>Siswa
-                              <span style="text-transform:none;letter-spacing:0">(<?= count($siswaTanpaKartu); ?> belum punya kartu)</span></span>
-                           <div class="nfc-saring">
-                              <select id="kelasSiswa" aria-label="Filter kelas" autocomplete="off">
-                                 <option value="">Semua kelas</option>
-                                 <?php foreach (array_count_values(array_map($namaKelas, $siswaTanpaKartu)) as $k => $n) : ?>
-                                    <option value="<?= esc((string) $k); ?>"><?= esc((string) $k); ?> (<?= $n; ?>)</option>
-                                 <?php endforeach; ?>
-                              </select>
-                              <div class="nfc-cari">
-                                 <i class="material-icons">search</i>
-                                 <input type="text" id="cariSiswa" placeholder="Cari nama, NIS, atau kelas..." autocomplete="off">
-                              </div>
+                     <!-- Langkah 2: siswa -->
+                     <div>
+                        <div class="nfc-label"><span class="nfc-langkah">2</span>Pilih siswa
+                           <span class="nfc-kecil"><?= count($siswaTanpaKartu); ?> belum punya kartu</span></div>
+                        <div class="nfc-saring">
+                           <select id="kelasSiswa" class="nfc-pilih" aria-label="Filter kelas" autocomplete="off">
+                              <option value="">Semua kelas</option>
+                              <?php foreach (array_count_values(array_map($namaKelas, $siswaTanpaKartu)) as $k => $n) : ?>
+                                 <option value="<?= esc((string) $k); ?>"><?= esc((string) $k); ?> (<?= $n; ?>)</option>
+                              <?php endforeach; ?>
+                           </select>
+                           <div class="nfc-cari">
+                              <i class="material-icons">search</i>
+                              <input type="text" id="cariSiswa" class="nfc-input" placeholder="Cari nama atau NIS..." autocomplete="off">
                            </div>
-                           <div class="nfc-daftar" id="daftarSiswa">
-                              <?php if (empty($siswaTanpaKartu)) : ?>
-                                 <div class="nfc-kosong">Semua siswa sudah punya kartu.</div>
+                        </div>
+                        <div class="nfc-daftar" id="daftarSiswa">
+                           <?php if (empty($siswaTanpaKartu)) : ?>
+                              <div class="nfc-kosong">Semua siswa sudah punya kartu.</div>
+                           <?php endif; ?>
+                           <?php $grup = null; ?>
+                           <?php foreach ($siswaTanpaKartu as $s) : ?>
+                              <?php $k = $namaKelas($s); ?>
+                              <?php if ($k !== $grup) : $grup = $k; ?>
+                                 <div class="nfc-grup" data-grup="<?= esc($k); ?>"><?= esc($k); ?></div>
                               <?php endif; ?>
-                              <?php $grup = null; ?>
-                              <?php foreach ($siswaTanpaKartu as $s) : ?>
-                                 <?php $k = $namaKelas($s); ?>
-                                 <?php if ($k !== $grup) : $grup = $k; ?>
-                                    <div class="nfc-grup" data-grup="<?= esc($k); ?>"><?= esc($k); ?></div>
-                                 <?php endif; ?>
-                                 <div class="nfc-siswa" data-id="<?= $s['id_siswa']; ?>" data-nama="<?= esc($s['nama_siswa']); ?>"
-                                    data-kelas="<?= esc($k); ?>" data-cari="<?= esc(strtolower($s['nama_siswa'] . ' ' . $s['nis'] . ' ' . $k)); ?>">
-                                    <span><?= esc($s['nama_siswa']); ?></span>
-                                    <small><?= esc($s['nis']); ?></small>
-                                 </div>
-                              <?php endforeach; ?>
-                              <div class="nfc-kosong" id="siswaTidakAda" style="display:none">Tidak ada siswa yang cocok.</div>
-                           </div>
+                              <div class="nfc-siswa" tabindex="0" role="button" data-id="<?= $s['id_siswa']; ?>" data-nama="<?= esc($s['nama_siswa']); ?>"
+                                 data-kelas="<?= esc($k); ?>" data-cari="<?= esc(strtolower($s['nama_siswa'] . ' ' . $s['nis'] . ' ' . $k)); ?>">
+                                 <span><?= esc($s['nama_siswa']); ?></span>
+                                 <small><?= esc($s['nis']); ?></small>
+                              </div>
+                           <?php endforeach; ?>
+                           <div class="nfc-kosong" id="siswaTidakAda" style="display:none">Tidak ada siswa yang cocok.</div>
                         </div>
                      </div>
+                  </div>
 
-                     <div class="nfc-ringkas">
-                        <span class="nfc-ringkas-teks" id="ringkasan">Tap kartu dan pilih siswa untuk mendaftarkan.</span>
-                        <button type="submit" class="btn btn-primary" id="btnDaftar" disabled>
-                           <i class="material-icons nfc-ikon">how_to_reg</i> Daftarkan kartu
-                        </button>
-                     </div>
-                  </form>
-               </div>
+                  <div class="nfc-simpan">
+                     <span class="nfc-simpan-teks" id="ringkasan">Tap kartu dan pilih siswa untuk mendaftarkan.</span>
+                     <button type="submit" class="nfc-tombol" id="btnDaftar" disabled>
+                        <i class="material-icons">how_to_reg</i> Daftarkan kartu
+                     </button>
+                  </div>
+               </form>
             </div>
 
-            <!-- ================= Kartu baru ================= -->
-            <div class="card">
-               <div class="card-header card-header-primary">
-                  <h4 class="card-title"><b>Kartu baru</b> <small>(<?= count($kartuBaru); ?>)</small></h4>
-                  <p class="card-category">Kartu yang di-tap di reader absensi tapi belum terdaftar. Klik "Pilih" untuk mendaftarkannya.</p>
+            <aside class="nfc-panel">
+               <div class="nfc-panel-kepala">
+                  <div>
+                     <h2>Kartu baru</h2>
+                     <p class="nfc-kecil">Sudah di-tap di reader, belum terdaftar.</p>
+                  </div>
                </div>
-               <div class="card-body">
-                  <?php if (empty($kartuBaru)) : ?>
-                     <div class="nfc-kosong">Belum ada kartu baru.</div>
-                  <?php else : ?>
-                     <div class="nfc-gulir">
-                        <table class="nfc-tabel">
-                           <thead><tr><th>UID</th><th>Tap terakhir</th><th>Reader</th><th>Tap</th><th></th></tr></thead>
-                           <tbody>
-                              <?php foreach ($kartuBaru as $k) : ?>
-                                 <tr>
-                                    <td class="nfc-mono"><?= esc($k['uid']); ?></td>
-                                    <td><?= esc($tglJam($k['terakhir'])); ?></td>
-                                    <td><?= esc($k['perangkat']); ?></td>
-                                    <td><?= (int) $k['jumlah']; ?>×</td>
-                                    <td class="text-right nfc-aksi">
-                                       <button type="button" class="btn btn-primary pilih-uid" data-uid="<?= esc($k['uid']); ?>">Pilih</button>
-                                       <form action="<?= base_url('admin/reader-nfc/abaikan'); ?>" method="post" class="d-inline">
-                                          <?= csrf_field() ?>
-                                          <input type="hidden" name="uid" value="<?= esc($k['uid']); ?>">
-                                          <button type="submit" class="btn btn-default" title="Hapus dari daftar kartu baru">Abaikan</button>
-                                       </form>
-                                    </td>
-                                 </tr>
-                              <?php endforeach; ?>
-                           </tbody>
-                        </table>
-                     </div>
-                  <?php endif; ?>
-               </div>
-            </div>
+               <?php if (empty($kartuBaru)) : ?>
+                  <div class="nfc-kosong"><i class="material-icons">done_all</i>Belum ada kartu baru.</div>
+               <?php else : ?>
+                  <ul class="nfc-baru">
+                     <?php foreach ($kartuBaru as $k) : ?>
+                        <li data-uid="<?= esc($k['uid']); ?>">
+                           <div class="isi">
+                              <b class="nfc-mono"><?= esc($k['uid']); ?></b>
+                              <span class="nfc-kecil"><?= esc($tglJam($k['terakhir'])); ?> · <?= esc($k['perangkat']); ?> · <?= (int) $k['jumlah']; ?>×</span>
+                           </div>
+                           <button type="button" class="nfc-tombol kecil pilih-uid" data-uid="<?= esc($k['uid']); ?>">Pilih</button>
+                           <form action="<?= base_url('admin/reader-nfc/abaikan'); ?>" method="post">
+                              <?= csrf_field() ?>
+                              <input type="hidden" name="uid" value="<?= esc($k['uid']); ?>">
+                              <button type="submit" class="nfc-ikon-tombol" title="Abaikan kartu ini" aria-label="Abaikan kartu ini"><i class="material-icons">close</i></button>
+                           </form>
+                        </li>
+                     <?php endforeach; ?>
+                  </ul>
+               <?php endif; ?>
+            </aside>
          </div>
+      </section>
 
-         <!-- ================= Kolom kanan ================= -->
-         <div class="col-12 col-xl-4">
-            <div class="card">
-               <div class="card-header card-header-primary">
-                  <h4 class="card-title"><b>Status reader</b></h4>
+      <!-- ================= Kartu terdaftar ================= -->
+      <section class="nfc-isi" id="panel-kartu" role="tabpanel" hidden>
+         <div class="nfc-panel">
+            <?php if (empty($siswaBerkartu)) : ?>
+               <div class="nfc-kosong"><i class="material-icons">badge</i>Belum ada kartu yang terdaftar. Daftarkan lewat tab Pendaftaran.</div>
+            <?php else : ?>
+               <div class="nfc-alat">
+                  <div class="nfc-cari">
+                     <i class="material-icons">search</i>
+                     <input type="text" id="cariBerkartu" class="nfc-input" placeholder="Cari nama, kelas, atau UID..." autocomplete="off">
+                  </div>
                </div>
-               <div class="card-body">
-                  <div class="nfc-stat">
-                     <span class="nfc-titik <?= $apiAktif ? 'siap' : 'error'; ?>"></span>
-                     <span>API <?= $apiAktif ? '<b>aktif</b>' : '<b class="text-danger">nonaktif</b>'; ?></span>
-                  </div>
-                  <span class="nfc-label">Alamat API (isi di web reader)</span>
-                  <div class="nfc-api">
-                     <span class="nfc-mono flex-grow-1" id="apiUrl"><?= esc($apiUrl); ?></span>
-                     <button type="button" class="btn btn-sm btn-default" id="btnSalin" title="Salin alamat"><i class="material-icons" style="font-size:16px">content_copy</i></button>
-                  </div>
+               <div class="nfc-gulir">
+                  <table class="nfc-tabel" id="tabelBerkartu">
+                     <thead><tr><th>Nama</th><th>Kelas</th><th>NIS</th><th>UID kartu</th><th></th></tr></thead>
+                     <tbody>
+                        <?php foreach ($siswaBerkartu as $s) : ?>
+                           <tr data-cari="<?= esc(strtolower($s['nama_siswa'] . ' ' . $namaKelas($s) . ' ' . $s['nis'] . ' ' . $s['uid_kartu'])); ?>">
+                              <td><?= esc($s['nama_siswa']); ?></td>
+                              <td><?= esc($namaKelas($s)); ?></td>
+                              <td><?= esc($s['nis']); ?></td>
+                              <td class="nfc-mono"><?= esc($s['uid_kartu']); ?></td>
+                              <td class="rapat">
+                                 <form action="<?= base_url('admin/reader-nfc/lepas'); ?>" method="post" onsubmit="return confirm(this.dataset.konfirmasi)"
+                                    data-konfirmasi="<?= esc('Lepas kartu dari ' . $s['nama_siswa'] . '? Kartu ini tidak bisa dipakai absen lagi.'); ?>">
+                                    <?= csrf_field() ?>
+                                    <input type="hidden" name="id_siswa" value="<?= $s['id_siswa']; ?>">
+                                    <button type="submit" class="nfc-tombol bahaya kecil">Lepas</button>
+                                 </form>
+                              </td>
+                           </tr>
+                        <?php endforeach; ?>
+                     </tbody>
+                  </table>
+                  <div class="nfc-kosong" id="berkartuTidakAda" style="display:none">Tidak ada kartu yang cocok.</div>
+               </div>
+            <?php endif; ?>
+         </div>
+      </section>
 
-                  <span class="nfc-label mt-4">Reader <span id="ringkasReader" style="text-transform:none;letter-spacing:0"></span></span>
-                  <?php if ($mqttWeb) : ?>
-                     <div class="nfc-broker nfc-kecil"><span class="nfc-titik proses" id="brokerTitik"></span><span id="brokerStatus">Menghubungi broker MQTT...</span></div>
-                  <?php endif; ?>
-                  <?php if ($tabelReaderAda) : ?>
-                     <div id="daftarReader"><div class="nfc-kecil">Memuat...</div></div>
-                  <?php else : ?>
-                     <div class="nfc-kecil mb-2">Status online/offline tampil setelah migrasi <code>CreateNfcReader</code> dijalankan.</div>
-                  <?php endif; ?>
-                  <?php if ($tabelReaderAda) : ?>
-                  <?php elseif (empty($perangkat)) : ?>
-                     <div class="nfc-kecil">Belum ada reader yang mengirim data.</div>
-                  <?php else : ?>
-                     <table class="nfc-tabel">
-                        <tbody>
-                           <?php foreach ($perangkat as $p) : ?>
-                              <tr>
-                                 <td><b><?= esc($p['perangkat']); ?></b><br><span class="nfc-kecil"><?= (int) $p['jumlah']; ?> tap</span></td>
-                                 <td class="text-right nfc-kecil">terakhir<br><?= esc($tglJam($p['terakhir'])); ?></td>
-                              </tr>
-                           <?php endforeach; ?>
-                        </tbody>
-                     </table>
-                  <?php endif; ?>
+      <!-- ================= Log tap ================= -->
+      <section class="nfc-isi" id="panel-log" role="tabpanel" hidden>
+         <div class="nfc-panel">
+            <div class="nfc-panel-kepala">
+               <div>
+                  <h2>Log tap</h2>
+                  <p class="nfc-kecil">Menampilkan <?= count($log); ?> tap terakhir dari <?= (int) $jumlahLog; ?>.</p>
+               </div>
+               <?php if (!empty($log)) : ?>
+                  <form action="<?= base_url('admin/reader-nfc/hapus-log-semua'); ?>" method="post" class="m-0"
+                     onsubmit="return confirm(this.dataset.konfirmasi)"
+                     data-konfirmasi="<?= esc('Hapus semua ' . (int) $jumlahLog . ' log tap? Data presensi siswa TIDAK ikut terhapus.'); ?>">
+                     <?= csrf_field() ?>
+                     <button type="submit" class="nfc-tombol bahaya kecil"><i class="material-icons">delete_sweep</i> Hapus semua</button>
+                  </form>
+               <?php endif; ?>
+            </div>
+            <?php if (empty($log)) : ?>
+               <div class="nfc-kosong"><i class="material-icons">history</i>Belum ada tap dari reader.</div>
+            <?php else : ?>
+               <div class="nfc-alat">
+                  <div class="nfc-cari">
+                     <i class="material-icons">search</i>
+                     <input type="text" id="cariLog" class="nfc-input" placeholder="Cari nama, UID, atau reader..." autocomplete="off">
+                  </div>
+                  <select id="hasilLog" class="nfc-pilih" aria-label="Filter hasil" autocomplete="off">
+                     <option value="">Semua hasil</option>
+                     <?php foreach (array_unique(array_column($log, 'hasil')) as $h) : ?>
+                        <option value="<?= esc($h); ?>"><?= esc($labelHasil[$h][0] ?? $h); ?></option>
+                     <?php endforeach; ?>
+                  </select>
+               </div>
+               <div class="nfc-gulir">
+                  <table class="nfc-tabel" id="tabelLog">
+                     <thead><tr><th>Waktu</th><th>Siswa / UID</th><th>Reader</th><th>Jenis</th><th>Hasil</th><th></th></tr></thead>
+                     <tbody>
+                        <?php foreach ($log as $l) : ?>
+                           <?php [$teks, $warna] = $labelHasil[$l['hasil']] ?? [$l['hasil'], 'info']; ?>
+                           <tr data-hasil="<?= esc($l['hasil']); ?>" data-cari="<?= esc(strtolower($l['nama_siswa'] . ' ' . $l['uid'] . ' ' . $l['perangkat'])); ?>">
+                              <td class="rapat"><?= esc($tglJam($l['waktu'])); ?></td>
+                              <td>
+                                 <?php if ($l['nama_siswa']) : ?>
+                                    <?= esc($l['nama_siswa']); ?><div class="nfc-kecil nfc-mono"><?= esc($l['uid']); ?></div>
+                                 <?php else : ?>
+                                    <span class="nfc-mono"><?= esc($l['uid']); ?></span>
+                                 <?php endif; ?>
+                              </td>
+                              <td><?= esc($l['perangkat']); ?><?php if ($l['mode'] !== 'otomatis') : ?><div class="nfc-kecil">mode <?= esc($l['mode']); ?></div><?php endif; ?></td>
+                              <td><?= esc($labelJenis[$l['jenis']] ?? '-'); ?></td>
+                              <td><span class="nfc-badge <?= $warna; ?>"><?= esc($teks); ?></span></td>
+                              <td class="rapat">
+                                 <form action="<?= base_url('admin/reader-nfc/hapus-log'); ?>" method="post"
+                                    onsubmit="return confirm('Hapus log tap ini? Data presensi tidak berubah.')">
+                                    <?= csrf_field() ?>
+                                    <input type="hidden" name="id" value="<?= (int) $l['id']; ?>">
+                                    <button type="submit" class="nfc-ikon-tombol" title="Hapus log ini" aria-label="Hapus log ini"><i class="material-icons">close</i></button>
+                                 </form>
+                              </td>
+                           </tr>
+                        <?php endforeach; ?>
+                     </tbody>
+                  </table>
+                  <div class="nfc-kosong" id="logTidakAda" style="display:none">Tidak ada log yang cocok.</div>
+               </div>
+            <?php endif; ?>
+         </div>
+      </section>
 
-                  <span class="nfc-label mt-4">Kecepatan deteksi offline</span>
+      <!-- ================= Reader ================= -->
+      <section class="nfc-isi" id="panel-reader" role="tabpanel" hidden>
+         <?php if ($mqttWeb) : ?>
+            <div class="nfc-broker nfc-kecil"><span class="nfc-titik proses" id="brokerTitik"></span><span id="brokerStatus">Menghubungi broker MQTT...</span></div>
+         <?php endif; ?>
+         <?php if ($tabelReaderAda) : ?>
+            <div id="daftarReader" class="nfc-reader-daftar"><div class="nfc-kecil">Memuat...</div></div>
+         <?php else : ?>
+            <div class="nfc-panel">
+               <p class="nfc-kecil mb-3">Status online/offline tampil setelah migrasi <code>CreateNfcReader</code> dijalankan.</p>
+               <?php if (empty($perangkat)) : ?>
+                  <div class="nfc-kosong">Belum ada reader yang mengirim data.</div>
+               <?php else : ?>
+                  <table class="nfc-tabel">
+                     <tbody>
+                        <?php foreach ($perangkat as $p) : ?>
+                           <tr>
+                              <td><b><?= esc($p['perangkat']); ?></b><div class="nfc-kecil"><?= (int) $p['jumlah']; ?> tap</div></td>
+                              <td class="rapat nfc-kecil">terakhir <?= esc($tglJam($p['terakhir'])); ?></td>
+                           </tr>
+                        <?php endforeach; ?>
+                     </tbody>
+                  </table>
+               <?php endif; ?>
+            </div>
+         <?php endif; ?>
+      </section>
+
+      <!-- ================= Pengaturan ================= -->
+      <section class="nfc-isi" id="panel-atur" role="tabpanel" hidden>
+         <div class="nfc-atur-tata">
+            <div class="nfc-panel">
+               <div class="nfc-panel-kepala">
+                  <div>
+                     <h2>Jadwal mode otomatis</h2>
+                     <p class="nfc-kecil">Menentukan jenis absen dari jam tap.</p>
+                  </div>
+               </div>
+               <form action="<?= base_url('admin/reader-nfc/jadwal'); ?>" method="post">
+                  <?= csrf_field() ?>
+                  <div class="nfc-jadwal">
+                     <strong>Masuk</strong><span class="batas">awal hari</span><span class="sd">s/d</span>
+                     <input type="time" class="nfc-input" name="nfc_akhir_masuk" aria-label="Akhir jam masuk" value="<?= $jam($jadwal['akhir_masuk']); ?>" required>
+
+                     <strong>Dzuhur</strong>
+                     <input type="time" class="nfc-input" name="nfc_mulai_dzuhur" aria-label="Mulai Dzuhur" value="<?= $jam($jadwal['mulai_dzuhur']); ?>" required>
+                     <span class="sd">s/d</span>
+                     <input type="time" class="nfc-input" name="nfc_akhir_dzuhur" aria-label="Akhir Dzuhur" value="<?= $jam($jadwal['akhir_dzuhur']); ?>" required>
+
+                     <strong>Ashar</strong>
+                     <input type="time" class="nfc-input" name="nfc_mulai_ashar" aria-label="Mulai Ashar" value="<?= $jam($jadwal['mulai_ashar']); ?>" required>
+                     <span class="sd">s/d</span>
+                     <input type="time" class="nfc-input" name="nfc_akhir_ashar" aria-label="Akhir Ashar" value="<?= $jam($jadwal['akhir_ashar']); ?>" required>
+
+                     <strong>Pulang</strong>
+                     <input type="time" class="nfc-input" name="nfc_mulai_pulang" aria-label="Mulai pulang" value="<?= $jam($jadwal['mulai_pulang']); ?>" required>
+                     <span class="sd">s/d</span><span class="batas">akhir hari</span>
+                  </div>
+                  <p class="nfc-kecil mb-3">Diperiksa berurutan: masuk → dzuhur → ashar → pulang. Tap di luar semua rentang dicatat
+                     "Di luar jadwal" tanpa mengubah absensi. Batas terlambat tetap mengikuti menu Pengaturan.</p>
+                  <button type="submit" class="nfc-tombol">Simpan jadwal</button>
+               </form>
+            </div>
+
+            <div>
+               <div class="nfc-panel">
+                  <div class="nfc-panel-kepala">
+                     <div>
+                        <h2>Kecepatan deteksi offline</h2>
+                        <p class="nfc-kecil">Seberapa cepat reader yang mati ketahuan.</p>
+                     </div>
+                  </div>
                   <?php if ($adaPengaturanStatus) : ?>
                      <?php $lib = \App\Libraries\ReaderNfc::class; ?>
-                     <form action="<?= base_url('admin/reader-nfc/pengaturan-status'); ?>" method="post" class="nfc-atur">
+                     <form action="<?= base_url('admin/reader-nfc/pengaturan-status'); ?>" method="post">
                         <?= csrf_field() ?>
-                        <label for="aturMetode">Metode status reader</label>
-                        <select name="metode" id="aturMetode" class="nfc-filter">
-                           <option value="http" <?= $metodeStatus === 'http' ? 'selected' : ''; ?>>HTTP (langsung ke server MAD1NAH)</option>
-                           <option value="mqtt" <?= $metodeStatus === 'mqtt' ? 'selected' : ''; ?> <?= $mqttSiap ? '' : 'disabled'; ?>>
-                              MQTT (lewat broker, lebih cepat)<?= $mqttSiap ? '' : ' - isi MQTT_* di .env'; ?></option>
-                        </select>
-                        <label for="aturInterval" id="labelInterval">Interval HTTP</label>
-                        <select name="interval" id="aturInterval" class="nfc-filter">
-                           <?php foreach ($lib::PILIHAN_INTERVAL as $i) : ?>
-                              <option value="<?= $i; ?>" <?= $i === $intervalStatus ? 'selected' : ''; ?>>
-                                 Lapor tiap <?= $i; ?> dtk, offline setelah <?= $lib::batasOnline($i); ?> dtk</option>
-                           <?php endforeach; ?>
-                        </select>
-                        <div id="barisKeepalive">
+                        <div class="nfc-bidang">
+                           <label for="aturMetode">Metode status reader</label>
+                           <select name="metode" id="aturMetode" class="nfc-pilih">
+                              <option value="http" <?= $metodeStatus === 'http' ? 'selected' : ''; ?>>HTTP (langsung ke server MAD1NAH)</option>
+                              <option value="mqtt" <?= $metodeStatus === 'mqtt' ? 'selected' : ''; ?> <?= $mqttSiap ? '' : 'disabled'; ?>>
+                                 MQTT (lewat broker, lebih cepat)<?= $mqttSiap ? '' : ' - isi MQTT_* di .env'; ?></option>
+                           </select>
+                        </div>
+                        <div class="nfc-bidang">
+                           <label for="aturInterval" id="labelInterval">Interval HTTP</label>
+                           <select name="interval" id="aturInterval" class="nfc-pilih">
+                              <?php foreach ($lib::PILIHAN_INTERVAL as $i) : ?>
+                                 <option value="<?= $i; ?>" <?= $i === $intervalStatus ? 'selected' : ''; ?>>
+                                    Lapor tiap <?= $i; ?> dtk, offline setelah <?= $lib::batasOnline($i); ?> dtk</option>
+                              <?php endforeach; ?>
+                           </select>
+                        </div>
+                        <div class="nfc-bidang" id="barisKeepalive">
                            <label for="aturKeepalive">Keep-alive MQTT</label>
-                           <select name="keepalive" id="aturKeepalive" class="nfc-filter">
+                           <select name="keepalive" id="aturKeepalive" class="nfc-pilih">
                               <?php foreach ($lib::PILIHAN_KEEPALIVE as $k) : ?>
                                  <option value="<?= $k; ?>" <?= $k === $keepalive ? 'selected' : ''; ?>>
                                     <?= $k; ?> dtk, offline diketahui sekitar <?= (int) ceil($k * 1.5); ?> dtk</option>
                               <?php endforeach; ?>
                            </select>
                         </div>
-                        <button type="submit" class="btn btn-primary btn-block btn-sm">Simpan</button>
+                        <p class="nfc-kecil mb-3">Diterapkan reader pada laporan berikutnya, tanpa menyentuh perangkat.
+                           HTTP butuh firmware V1.16+, MQTT butuh V1.17+ dengan data broker terisi di web reader.
+                           Firmware lama tetap lapor tiap 60 detik. Data absensi selalu dikirim lewat HTTPS.</p>
+                        <button type="submit" class="nfc-tombol">Simpan</button>
                      </form>
-                     <div class="nfc-kecil mt-2">Diterapkan reader pada laporan berikutnya, tanpa menyentuh perangkat.
-                        HTTP butuh firmware V1.16+, MQTT butuh V1.17+ dengan data broker terisi di web reader.
-                        Firmware lama tetap lapor tiap 60 detik. Data absensi selalu dikirim lewat HTTPS.</div>
                   <?php else : ?>
-                     <div class="nfc-kecil">Pengaturan tampil setelah migrasi <code>AddMqttStatusReader</code> dijalankan.</div>
+                     <p class="nfc-kecil">Pengaturan tampil setelah migrasi <code>AddMqttStatusReader</code> dijalankan.</p>
                   <?php endif; ?>
                </div>
-            </div>
 
-            <div class="card">
-               <div class="card-header card-header-primary">
-                  <h4 class="card-title"><b>Jadwal mode otomatis</b></h4>
-                  <p class="card-category">Menentukan jenis absen dari jam tap.</p>
-               </div>
-               <div class="card-body">
-                  <form action="<?= base_url('admin/reader-nfc/jadwal'); ?>" method="post">
-                     <?= csrf_field() ?>
-                     <table class="nfc-jadwal">
-                        <tr>
-                           <td>Masuk</td>
-                           <td class="sd">s/d</td>
-                           <td colspan="3"><input type="time" name="nfc_akhir_masuk" value="<?= $jam($jadwal['akhir_masuk']); ?>" required></td>
-                        </tr>
-                        <tr>
-                           <td>Dzuhur</td>
-                           <td colspan="2"><input type="time" name="nfc_mulai_dzuhur" value="<?= $jam($jadwal['mulai_dzuhur']); ?>" required></td>
-                           <td class="sd">s/d</td>
-                           <td><input type="time" name="nfc_akhir_dzuhur" value="<?= $jam($jadwal['akhir_dzuhur']); ?>" required></td>
-                        </tr>
-                        <tr>
-                           <td>Ashar</td>
-                           <td colspan="2"><input type="time" name="nfc_mulai_ashar" value="<?= $jam($jadwal['mulai_ashar']); ?>" required></td>
-                           <td class="sd">s/d</td>
-                           <td><input type="time" name="nfc_akhir_ashar" value="<?= $jam($jadwal['akhir_ashar']); ?>" required></td>
-                        </tr>
-                        <tr>
-                           <td>Pulang</td>
-                           <td class="sd">mulai</td>
-                           <td colspan="3"><input type="time" name="nfc_mulai_pulang" value="<?= $jam($jadwal['mulai_pulang']); ?>" required></td>
-                        </tr>
-                     </table>
-                     <p class="nfc-kecil mt-3 mb-3">Diperiksa berurutan: masuk → dzuhur → ashar → pulang. Tap di luar semua rentang dicatat
-                        "Di luar jadwal" tanpa mengubah absensi. Batas terlambat tetap mengikuti menu Pengaturan.</p>
-                     <button type="submit" class="btn btn-primary btn-block">Simpan jadwal</button>
-                  </form>
-               </div>
-            </div>
-         </div>
-      </div>
-
-      <div class="row">
-         <!-- ================= Kartu terdaftar ================= -->
-         <div class="col-12 col-xl-6">
-            <div class="card">
-               <div class="card-header card-header-primary">
-                  <h4 class="card-title"><b>Kartu terdaftar</b> <small>(<?= count($siswaBerkartu); ?>)</small></h4>
-               </div>
-               <div class="card-body">
-                  <input type="text" id="cariBerkartu" class="nfc-filter" placeholder="Cari nama, kelas, atau UID..." autocomplete="off">
-                  <div class="nfc-gulir">
-                     <table class="nfc-tabel" id="tabelBerkartu">
-                        <thead><tr><th>Nama</th><th>Kelas</th><th>UID</th><th></th></tr></thead>
-                        <tbody>
-                           <?php if (empty($siswaBerkartu)) : ?>
-                              <tr><td colspan="4" class="nfc-kosong">Belum ada kartu yang terdaftar.</td></tr>
-                           <?php endif; ?>
-                           <?php foreach ($siswaBerkartu as $s) : ?>
-                              <tr data-cari="<?= esc(strtolower($s['nama_siswa'] . ' ' . $namaKelas($s) . ' ' . $s['uid_kartu'])); ?>">
-                                 <td><?= esc($s['nama_siswa']); ?></td>
-                                 <td><?= esc($namaKelas($s)); ?></td>
-                                 <td class="nfc-mono" style="font-size:13px"><?= esc($s['uid_kartu']); ?></td>
-                                 <td class="text-right nfc-aksi">
-                                    <form action="<?= base_url('admin/reader-nfc/lepas'); ?>" method="post" onsubmit="return confirm(this.dataset.konfirmasi)"
-                                       data-konfirmasi="<?= esc('Lepas kartu dari ' . $s['nama_siswa'] . '? Kartu ini tidak bisa dipakai absen lagi.'); ?>">
-                                       <?= csrf_field() ?>
-                                       <input type="hidden" name="id_siswa" value="<?= $s['id_siswa']; ?>">
-                                       <button type="submit" class="btn btn-default">Lepas</button>
-                                    </form>
-                                 </td>
-                              </tr>
-                           <?php endforeach; ?>
-                        </tbody>
-                     </table>
-                  </div>
-               </div>
-            </div>
-         </div>
-
-         <!-- ================= Log tap ================= -->
-         <div class="col-12 col-xl-6">
-            <div class="card">
-               <div class="card-header card-header-primary">
-                  <div class="d-flex align-items-start justify-content-between flex-wrap" style="gap:8px">
+               <div class="nfc-panel">
+                  <div class="nfc-panel-kepala">
                      <div>
-                        <h4 class="card-title"><b>Log tap terbaru</b> <small>(<?= (int) $jumlahLog; ?>)</small></h4>
-                        <p class="card-category">100 tap terakhir dari reader</p>
+                        <h2>Alamat API</h2>
+                        <p class="nfc-kecil">Isi di web reader.</p>
                      </div>
-                     <?php if (!empty($log)) : ?>
-                        <form action="<?= base_url('admin/reader-nfc/hapus-log-semua'); ?>" method="post"
-                           onsubmit="return confirm(this.dataset.konfirmasi)"
-                           data-konfirmasi="<?= esc('Hapus semua ' . (int) $jumlahLog . ' log tap? Data presensi siswa TIDAK ikut terhapus.'); ?>">
-                           <?= csrf_field() ?>
-                           <button type="submit" class="btn btn-sm btn-white" style="margin:0">
-                              <i class="material-icons" style="font-size:16px;vertical-align:middle">delete_sweep</i> Hapus semua
-                           </button>
-                        </form>
-                     <?php endif; ?>
+                     <span class="nfc-badge <?= $apiAktif ? 'ok' : 'bad'; ?>">API <?= $apiAktif ? 'aktif' : 'nonaktif'; ?></span>
                   </div>
-               </div>
-               <div class="card-body">
-                  <div class="nfc-gulir">
-                     <table class="nfc-tabel">
-                        <thead><tr><th>Waktu</th><th>Siswa / UID</th><th>Jenis</th><th>Hasil</th><th></th></tr></thead>
-                        <tbody>
-                           <?php if (empty($log)) : ?>
-                              <tr><td colspan="5" class="nfc-kosong">Belum ada data.</td></tr>
-                           <?php endif; ?>
-                           <?php foreach ($log as $l) : ?>
-                              <?php [$teks, $warna] = $labelHasil[$l['hasil']] ?? [$l['hasil'], 'info']; ?>
-                              <tr>
-                                 <td style="white-space:nowrap"><?= esc($tglJam($l['waktu'])); ?></td>
-                                 <td>
-                                    <?= $l['nama_siswa'] ? esc($l['nama_siswa']) : '<span class="nfc-mono" style="font-size:13px">' . esc($l['uid']) . '</span>'; ?>
-                                    <div class="nfc-kecil"><?= esc($l['perangkat']); ?><?= $l['mode'] !== 'otomatis' ? ' · mode ' . esc($l['mode']) : ''; ?></div>
-                                 </td>
-                                 <td><?= esc($labelJenis[$l['jenis']] ?? '-'); ?></td>
-                                 <td><span class="nfc-badge <?= $warna; ?>"><?= esc($teks); ?></span></td>
-                                 <td class="text-right">
-                                    <form action="<?= base_url('admin/reader-nfc/hapus-log'); ?>" method="post" class="d-inline"
-                                       onsubmit="return confirm('Hapus log tap ini? Data presensi tidak berubah.')">
-                                       <?= csrf_field() ?>
-                                       <input type="hidden" name="id" value="<?= (int) $l['id']; ?>">
-                                       <button type="submit" class="nfc-hapus" title="Hapus log ini"><i class="material-icons">close</i></button>
-                                    </form>
-                                 </td>
-                              </tr>
-                           <?php endforeach; ?>
-                        </tbody>
-                     </table>
+                  <div class="nfc-api">
+                     <span class="nfc-mono" id="apiUrl"><?= esc($apiUrl); ?></span>
+                     <button type="button" class="nfc-tombol garis kecil" id="btnSalin" title="Salin alamat"><i class="material-icons">content_copy</i> Salin</button>
                   </div>
                </div>
             </div>
          </div>
-      </div>
+      </section>
    </div>
 </div>
 
@@ -490,7 +624,7 @@ $tglJam = fn($t) => $t ? date('d/m H:i', strtotime($t)) : '-';
       const box = $('#uidBox').removeClass('ada dipakai');
       if (!valid) {
          $('#uidTampil').text('— — — —');
-         $('#uidKet').removeClass('peringatan').text('Tempelkan kartu ke reader, atau pilih dari "Kartu baru" di bawah.');
+         $('#uidKet').removeClass('peringatan').text('Tempelkan kartu ke reader USB, atau pilih dari daftar kartu baru.');
       } else if (kartuTerdaftar[uid]) {
          box.addClass('dipakai');
          $('#uidTampil').text(uid);
@@ -501,7 +635,22 @@ $tglJam = fn($t) => $t ? date('d/m H:i', strtotime($t)) : '-';
          $('#uidKet').removeClass('peringatan').text('Kartu siap didaftarkan.');
          if (!pilihan.id) $('#cariSiswa').focus();
       }
+      $('.nfc-baru li').each(function() {
+         this.classList.toggle('dipilih', this.getAttribute('data-uid') === pilihan.uid);
+      });
       perbaruiRingkasan();
+   }
+
+   /* ---------- Tab ---------- */
+   function bukaTab(nama) {
+      if (!document.getElementById('panel-' + nama)) nama = 'daftar';
+      $('.nfc-tab').each(function() {
+         const aktif = this.getAttribute('data-tab') === nama;
+         this.classList.toggle('aktif', aktif);
+         this.setAttribute('aria-selected', aktif);
+      });
+      $('.nfc-isi').each(function() { this.hidden = this.id !== 'panel-' + nama; });
+      sessionStorage.setItem('nfcTab', nama); // tetap di tab yang sama sesudah form dikirim
    }
 
    function pilihSiswa(el) {
@@ -533,6 +682,18 @@ $tglJam = fn($t) => $t ? date('d/m H:i', strtotime($t)) : '-';
          this.style.display = terlihatPerKelas[this.getAttribute('data-grup')] ? '' : 'none';
       });
       $('#siswaTidakAda').toggle(ada === 0 && $('.nfc-siswa').length > 0);
+   }
+
+   /* Saring baris tabel menurut kata pencarian dan (khusus log) hasil tap */
+   function saringTabel(tabel, kata, hasil, pesanKosong) {
+      const q = String(kata || '').toLowerCase().trim();
+      let ada = 0;
+      $(tabel + ' tbody tr').each(function() {
+         const cocok = (q === '' || this.getAttribute('data-cari').includes(q)) && (!hasil || this.getAttribute('data-hasil') === hasil);
+         this.style.display = cocok ? '' : 'none';
+         if (cocok) ada++;
+      });
+      $(pesanKosong).toggle(ada === 0);
    }
 
    function perbaruiRingkasan() {
@@ -635,6 +796,7 @@ $tglJam = fn($t) => $t ? date('d/m H:i', strtotime($t)) : '-';
          usbCatatan('');
          usbStatus('Siap, tempelkan kartu', 'siap');
       } else if (baris.startsWith('UID:')) {
+         bukaTab('daftar'); // kartu di-tap saat sedang membuka tab lain
          setUid(baris.slice(4).trim());
       }
    }
@@ -654,8 +816,14 @@ $tglJam = fn($t) => $t ? date('d/m H:i', strtotime($t)) : '-';
    }
 
    $(function() {
+      $('.nfc [data-tab]').on('click', function() { bukaTab(this.getAttribute('data-tab')); });
+      bukaTab(sessionStorage.getItem('nfcTab') || 'daftar');
+
       /* pilih siswa */
-      $('#daftarSiswa').on('click', '.nfc-siswa', function() { pilihSiswa(this); });
+      $('#daftarSiswa').on('click', '.nfc-siswa', function() { pilihSiswa(this); })
+         .on('keydown', '.nfc-siswa', function(e) {
+            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pilihSiswa(this); }
+         });
 
       /* filter kelas diingat, karena halaman dimuat ulang sesudah tiap pendaftaran */
       const kelasTersimpan = sessionStorage.getItem('nfcKelas');
@@ -677,10 +845,11 @@ $tglJam = fn($t) => $t ? date('d/m H:i', strtotime($t)) : '-';
          }
       });
 
-      /* kartu dari tabel "Kartu baru" */
+      /* kartu dari daftar "Kartu baru" */
       $('.pilih-uid').on('click', function() {
          setUid($(this).data('uid'));
-         $('html, body').animate({ scrollTop: $('#formDaftar').offset().top - 140 }, 200);
+         const atas = $('#formDaftar').offset().top - 100;
+         if ($(window).scrollTop() > atas) $('html, body').animate({ scrollTop: atas }, 200); // layar sempit
       });
 
       /* UID manual */
@@ -696,10 +865,12 @@ $tglJam = fn($t) => $t ? date('d/m H:i', strtotime($t)) : '-';
 
       /* filter kartu terdaftar */
       $('#cariBerkartu').on('input', function() {
-         const q = this.value.toLowerCase().trim();
-         $('#tabelBerkartu tbody tr[data-cari]').each(function() {
-            this.style.display = q === '' || String($(this).data('cari')).includes(q) ? '' : 'none';
-         });
+         saringTabel('#tabelBerkartu', this.value, '', '#berkartuTidakAda');
+      });
+
+      /* filter log tap */
+      $('#cariLog, #hasilLog').on('input change', function() {
+         saringTabel('#tabelLog', $('#cariLog').val(), $('#hasilLog').val(), '#logTidakAda');
       });
 
       /* reader USB */
@@ -764,21 +935,14 @@ $tglJam = fn($t) => $t ? date('d/m H:i', strtotime($t)) : '-';
    }
 
    function teksSinyal(rssi) {
-      if (rssi === null || rssi === undefined || rssi === '' || +rssi === 0) return '';
+      if (rssi === null || rssi === undefined || rssi === '' || +rssi === 0) return '–';
       rssi = +rssi;
-      return 'sinyal ' + (rssi >= -60 ? 'kuat' : rssi >= -72 ? 'sedang' : 'lemah') + ' (' + rssi + ' dBm)';
+      return (rssi >= -60 ? 'Kuat' : rssi >= -72 ? 'Sedang' : 'Lemah') + '<small>' + rssi + ' dBm</small>';
    }
 
    const RTC_LABEL = { ok: 'Normal', belum_set: 'Belum diset', tidak_ada: 'Tidak terdeteksi', nonaktif: 'Nonaktif' };
    const SUMBER_JAM = { ntp: 'Internet (NTP)', rtc: 'RTC', manual: 'Diset manual', belum: 'Belum diset' };
    const BATAS_SELISIH_RTC = 60; // detik
-
-   function teksDurasi(detik) {
-      if (detik < 60) return detik + ' detik';
-      if (detik < 3600) return Math.floor(detik / 60) + ' menit';
-      if (detik < 86400) return Math.floor(detik / 3600) + ' jam';
-      return Math.floor(detik / 86400) + ' hari';
-   }
 
    // "2026-11-28 06:45:12" -> "28/11/2026 06:45:12"
    function teksWaktu(w) {
@@ -786,18 +950,18 @@ $tglJam = fn($t) => $t ? date('d/m H:i', strtotime($t)) : '-';
       return m ? m[3] + '/' + m[2] + '/' + m[1] + ' ' + m[4] : w;
    }
 
-   function barisRtc(r) {
-      if (!r.laporan) return '';
-      if (r.rtc === undefined) return 'RTC: tampil setelah migrasi AddRtcNfcReader dijalankan';
-      if (!r.rtc) return 'RTC: firmware belum mengirim info (perbarui ke V1.15+)';
-      const bagian = ['RTC: <b>' + escHtml(RTC_LABEL[r.rtc] || r.rtc) + '</b>'];
-      if (r.rtc_waktu) bagian.push(escHtml(teksWaktu(r.rtc_waktu)));
+   // Isi kotak "Jam RTC" pada kartu reader
+   function isiRtc(r) {
+      if (r.rtc === undefined) return '<small>Tampil setelah migrasi AddRtcNfcReader dijalankan</small>';
+      if (!r.rtc) return '<small>Firmware belum mengirim info (perbarui ke V1.15+)</small>';
+      const rinci = [];
       if (r.rtc_selisih !== null) {
          const s = +r.rtc_selisih;
-         bagian.push(Math.abs(s) <= 2 ? 'cocok dengan server'
-            : (s > 0 ? 'lebih cepat ' : 'terlambat ') + teksDurasi(Math.abs(s)));
+         rinci.push(Math.abs(s) <= 2 ? 'cocok dengan server' : (s > 0 ? 'lebih cepat ' : 'terlambat ') + teksDurasi(Math.abs(s)));
       }
-      return bagian.join(' · ') + (r.sumber_jam ? '<br>Sumber jam: ' + escHtml(SUMBER_JAM[r.sumber_jam] || r.sumber_jam) : '');
+      if (r.sumber_jam) rinci.push('sumber jam: ' + escHtml(SUMBER_JAM[r.sumber_jam] || r.sumber_jam));
+      return escHtml(RTC_LABEL[r.rtc] || r.rtc) + (r.rtc_waktu ? ' · ' + escHtml(teksWaktu(r.rtc_waktu)) : '') +
+         (rinci.length ? '<small>' + rinci.join(' · ') + '</small>' : '');
    }
 
    /* ---------- MQTT: status dari broker, server tetap jadi cadangan ---------- */
@@ -882,28 +1046,31 @@ $tglJam = fn($t) => $t ? date('d/m H:i', strtotime($t)) : '-';
       return Math.floor(detik / 86400) + ' hari ' + Math.floor(detik % 86400 / 3600) + ' jam';
    }
 
+   // Angka "Reader online" di ringkasan dan titik pada tab Reader
+   function ringkasanReader(total, offline) {
+      const ada = total > 0, beres = ada && !offline.length;
+      $('#statReader').html(ada ? (total - offline.length) + ' <small>dari ' + total + '</small>' : '0');
+      $('#statReaderKet').text(!ada ? 'Belum ada reader terhubung' : (beres ? 'Semua online' : 'Offline: ' + offline.join(', ')));
+      $('#angkaReader').attr('class', 'nfc-angka' + (offline.length ? ' bahaya' : ''));
+      $('#tabReaderTitik').attr('class', 'nfc-titik' + (!ada ? '' : beres ? ' siap' : ' error'));
+   }
+
    function tampilkanReader(list) {
       if (list !== dataReader.list) { dataReader.list = list; dataReader.dimuat = Date.now(); }
       const tambahan = Math.floor((Date.now() - dataReader.dimuat) / 1000);
       const el = $('#daftarReader');
       if (!list.length) {
-         el.html('<div class="nfc-kecil">Belum ada reader yang terhubung ke server.</div>');
-         $('#ringkasReader').text('');
+         el.html('<div class="nfc-panel nfc-kosong">Belum ada reader yang terhubung ke server.</div>');
+         ringkasanReader(0, []);
          return;
       }
-      let online = 0;
+      const offline = [];
       el.html(list.map((baris) => {
          const s = statusGabungan(baris, (+baris.lalu) + tambahan);
          const r = s.r, on = s.online;
-         if (on) online++;
-         const baris1 = [r.versi ? 'V' + escHtml(r.versi) : '', r.mode ? 'mode ' + escHtml(MODE_LABEL[r.mode] || r.mode) : '',
-            r.ip ? escHtml(r.ip) : '', teksSinyal(r.rssi), +r.interval_status > 0 ? 'lapor ' + (+r.interval_status) + ' dtk' : ''].filter(Boolean).join(' · ');
+         if (!on) offline.push(r.perangkat);
          // uptime dikirim saat laporan; selama online ditambah waktu sejak laporan itu
          const aktif = (r.laporan && +r.uptime > 0) ? (+r.uptime) + (on ? Math.max(0, +s.lalu) : 0) : -1;
-         const baris2 = r.laporan
-            ? [aktif >= 0 ? (on ? 'aktif ' : 'sempat aktif ') + teksDurasi(aktif) : '',
-               'antrian ' + (+r.antrian), 'flash ' + (+r.flash) + '%', (+r.siswa) + ' siswa'].filter(Boolean).join(' · ')
-            : 'Firmware belum mengirim laporan status (perbarui ke V1.14+)';
          const catatan = [];
          if (r.laporan && r.metode === 'mqtt' && +r.mqtt_ok === 0 && s.sumber === 'server') catatan.push('<span class="nfc-badge warn">MQTT belum tersambung, memakai HTTP</span>');
          if (on && aktif >= 0 && aktif < 600) catatan.push('<span class="nfc-badge info">Baru menyala / restart</span>');
@@ -914,17 +1081,30 @@ $tglJam = fn($t) => $t ? date('d/m H:i', strtotime($t)) : '-';
          if (r.laporan && r.rtc === 'ok' && Math.abs(+r.rtc_selisih) > BATAS_SELISIH_RTC) catatan.push('<span class="nfc-badge warn">Jam RTC meleset</span>');
          if (r.laporan && +r.antrian > 0) catatan.push('<span class="nfc-badge warn">' + (+r.antrian) + ' data belum terkirim</span>');
          if (r.laporan && +r.flash >= 80) catatan.push('<span class="nfc-badge bad">Flash ' + (+r.flash) + '%</span>');
-         return '<div class="nfc-reader' + (on ? '' : ' offline') + '">' +
-            '<div class="nfc-reader-atas"><span class="nfc-titik ' + (on ? 'siap' : 'error') + '"></span><b>' + escHtml(r.perangkat) + '</b>' +
-            '<span class="nfc-badge ' + (on ? 'ok' : 'bad') + '">' + (on ? 'Online' : 'Offline') + '</span>' +
-            '<span class="nfc-kecil lalu">' + (s.sumber === 'broker' ? 'terputus dari broker' : (s.sumber === 'mqtt' ? 'MQTT · ' : '') + teksLalu(s.lalu)) + '</span></div>' +
-            (baris1 ? '<div class="nfc-kecil">' + baris1 + '</div>' : '') +
-            '<div class="nfc-kecil">' + baris2 + '</div>' +
-            (r.laporan ? '<div class="nfc-kecil">' + barisRtc(r) + '</div>' : '') +
+
+         const kabar = s.sumber === 'broker' ? 'Terputus dari broker' : (s.sumber === 'mqtt' ? 'MQTT · ' : 'Kabar terakhir ') + teksLalu(s.lalu);
+         const kotak = (judul, isi, kelas) => '<div' + (kelas ? ' class="' + kelas + '"' : '') + '><dt>' + judul + '</dt><dd>' + isi + '</dd></div>';
+         const metrik = r.laporan
+            ? '<dl class="nfc-metrik">' +
+               kotak('Mode', r.mode ? escHtml(MODE_LABEL[r.mode] || r.mode) : '–') +
+               kotak('Sinyal WiFi', teksSinyal(r.rssi)) +
+               kotak(on ? 'Aktif' : 'Sempat aktif', aktif >= 0 ? teksDurasi(aktif) : '–') +
+               kotak('Belum terkirim', (+r.antrian)) +
+               kotak('Siswa di reader', (+r.siswa)) +
+               kotak('Flash terpakai', (+r.flash) + '%') +
+               kotak('Firmware', r.versi ? 'V' + escHtml(r.versi) : '–') +
+               kotak('Alamat IP', (r.ip ? escHtml(r.ip) : '–') + (+r.interval_status > 0 ? '<small>lapor tiap ' + (+r.interval_status) + ' dtk</small>' : ''), 'dua') +
+               kotak('Jam RTC', isiRtc(r), 'lebar') +
+               '</dl>'
+            : '<p class="nfc-kecil mt-3">Firmware belum mengirim laporan status (perbarui ke V1.14+)</p>';
+         return '<article class="nfc-reader' + (on ? '' : ' offline') + '">' +
+            '<div class="nfc-reader-atas"><span class="nfc-titik ' + (on ? 'siap' : 'error') + '"></span>' +
+            '<div class="nfc-reader-nama"><h3>' + escHtml(r.perangkat) + '</h3><span class="nfc-kecil">' + kabar + '</span></div>' +
+            '<span class="nfc-badge ' + (on ? 'ok' : 'bad') + '">' + (on ? 'Online' : 'Offline') + '</span></div>' +
             (catatan.length ? '<div class="nfc-reader-peringatan">' + catatan.join('') + '</div>' : '') +
-            '</div>';
+            metrik + '</article>';
       }).join(''));
-      $('#ringkasReader').text('(' + online + ' dari ' + list.length + ' online)');
+      ringkasanReader(list.length, offline);
    }
 
    function muatReader() {

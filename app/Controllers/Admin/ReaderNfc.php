@@ -57,6 +57,9 @@ class ReaderNfc extends BaseController
                 ->orderBy('tb_nfc_log.id', 'DESC')->limit(100)
                 ->get()->getResultArray(),
             'jumlahLog' => $db->table('tb_nfc_log')->countAllResults(),
+            'tapHariIni' => $db->table('tb_nfc_log')->where('waktu >=', date('Y-m-d 00:00:00'))->countAllResults(),
+            'tapBerhasilHariIni' => $db->table('tb_nfc_log')->where('waktu >=', date('Y-m-d 00:00:00'))
+                ->where('hasil', 'berhasil')->countAllResults(),
             'perangkat' => $db->table('tb_nfc_log')
                 ->select('perangkat, MAX(diterima) AS terakhir, COUNT(*) AS jumlah')
                 ->groupBy('perangkat')->orderBy('terakhir', 'DESC')
