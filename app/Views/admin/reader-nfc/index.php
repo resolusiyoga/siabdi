@@ -51,7 +51,10 @@ $tglJam = fn($t) => $t ? date('d/m H:i', strtotime($t)) : '-';
    .nfc-catatan { margin-top: 10px; font-size: 13px; }
 
    /* Daftar siswa */
-   .nfc-cari { position: relative; }
+   .nfc-saring { display: flex; gap: 8px; flex-wrap: wrap; }
+   .nfc-saring select { flex: 0 0 auto; border: 1px solid var(--garis); border-radius: 8px; padding: 9px 10px; font-size: 14px; background: #fff; outline: none; }
+   .nfc-saring select:focus { border-color: var(--hijau); box-shadow: 0 0 0 3px rgba(56, 108, 11, .12); }
+   .nfc-cari { position: relative; flex: 1 1 180px; }
    .nfc-cari .material-icons { position: absolute; left: 10px; top: 9px; color: #9aa596; font-size: 20px; }
    .nfc-cari input { width: 100%; border: 1px solid var(--garis); border-radius: 8px; padding: 9px 10px 9px 38px; font-size: 14px; outline: none; }
    .nfc-cari input:focus { border-color: var(--hijau); box-shadow: 0 0 0 3px rgba(56, 108, 11, .12); }
@@ -167,9 +170,17 @@ $tglJam = fn($t) => $t ? date('d/m H:i', strtotime($t)) : '-';
                         <div class="col-md-7 mt-4 mt-md-0">
                            <span class="nfc-label"><span class="nfc-langkah">2</span>Siswa
                               <span style="text-transform:none;letter-spacing:0">(<?= count($siswaTanpaKartu); ?> belum punya kartu)</span></span>
-                           <div class="nfc-cari">
-                              <i class="material-icons">search</i>
-                              <input type="text" id="cariSiswa" placeholder="Cari nama, NIS, atau kelas..." autocomplete="off">
+                           <div class="nfc-saring">
+                              <select id="kelasSiswa" aria-label="Filter kelas" autocomplete="off">
+                                 <option value="">Semua kelas</option>
+                                 <?php foreach (array_count_values(array_map($namaKelas, $siswaTanpaKartu)) as $k => $n) : ?>
+                                    <option value="<?= esc((string) $k); ?>"><?= esc((string) $k); ?> (<?= $n; ?>)</option>
+                                 <?php endforeach; ?>
+                              </select>
+                              <div class="nfc-cari">
+                                 <i class="material-icons">search</i>
+                                 <input type="text" id="cariSiswa" placeholder="Cari nama, NIS, atau kelas..." autocomplete="off">
+                              </div>
                            </div>
                            <div class="nfc-daftar" id="daftarSiswa">
                               <?php if (empty($siswaTanpaKartu)) : ?>
@@ -503,6 +514,27 @@ $tglJam = fn($t) => $t ? date('d/m H:i', strtotime($t)) : '-';
       perbaruiRingkasan();
    }
 
+   /* Tampilkan siswa sesuai kelas terpilih dan kata pencarian */
+   function saringSiswa() {
+      const kelas = $('#kelasSiswa').val() || '';
+      const q = String($('#cariSiswa').val() || '').toLowerCase().trim();
+      const terlihatPerKelas = {};
+      let ada = 0;
+      $('.nfc-siswa').each(function() {
+         const k = this.getAttribute('data-kelas');
+         const cocok = (kelas === '' || k === kelas) && (q === '' || this.getAttribute('data-cari').includes(q));
+         this.style.display = cocok ? '' : 'none';
+         if (cocok) {
+            ada++;
+            terlihatPerKelas[k] = true;
+         }
+      });
+      $('.nfc-grup').each(function() {
+         this.style.display = terlihatPerKelas[this.getAttribute('data-grup')] ? '' : 'none';
+      });
+      $('#siswaTidakAda').toggle(ada === 0 && $('.nfc-siswa').length > 0);
+   }
+
    function perbaruiRingkasan() {
       const siap = pilihan.uid && pilihan.id && !kartuTerdaftar[pilihan.uid];
       $('#btnDaftar').prop('disabled', !siap);
@@ -625,23 +657,19 @@ $tglJam = fn($t) => $t ? date('d/m H:i', strtotime($t)) : '-';
       /* pilih siswa */
       $('#daftarSiswa').on('click', '.nfc-siswa', function() { pilihSiswa(this); });
 
-      $('#cariSiswa').on('input', function() {
-         const q = this.value.toLowerCase().trim();
-         const terlihatPerKelas = {};
-         let ada = 0;
-         $('.nfc-siswa').each(function() {
-            const cocok = q === '' || String($(this).data('cari')).includes(q);
-            this.style.display = cocok ? '' : 'none';
-            if (cocok) {
-               ada++;
-               terlihatPerKelas[$(this).data('kelas')] = true;
-            }
-         });
-         $('.nfc-grup').each(function() {
-            this.style.display = terlihatPerKelas[$(this).data('grup')] ? '' : 'none';
-         });
-         $('#siswaTidakAda').toggle(ada === 0 && $('.nfc-siswa').length > 0);
-      }).on('keydown', function(e) {
+      /* filter kelas diingat, karena halaman dimuat ulang sesudah tiap pendaftaran */
+      const kelasTersimpan = sessionStorage.getItem('nfcKelas');
+      $('#kelasSiswa option').each(function() {
+         if (this.value === kelasTersimpan) $('#kelasSiswa').val(this.value);
+      });
+      $('#kelasSiswa').on('change', function() {
+         sessionStorage.setItem('nfcKelas', this.value);
+         saringSiswa();
+         $('#daftarSiswa').scrollTop(0);
+      });
+      saringSiswa();
+
+      $('#cariSiswa').on('input', saringSiswa).on('keydown', function(e) {
          if (e.key === 'Enter') { // Enter = pilih hasil pertama
             e.preventDefault();
             const pertama = $('.nfc-siswa').filter(function() { return this.style.display !== 'none'; }).first();
