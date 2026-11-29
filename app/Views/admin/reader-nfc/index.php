@@ -245,7 +245,7 @@ $persenKartu = $totalSiswa > 0 ? (int) round(count($siswaBerkartu) / $totalSiswa
             <span class="nfc-angka-ikon"><i class="material-icons">today</i></span>
             <span class="nfc-angka-isi">
                <span class="nfc-angka-judul">Tap hari ini</span>
-               <span class="nfc-angka-nilai"><?= (int) $tapHariIni; ?></span>
+               <span class="nfc-angka-nilai" id="angkaTapHariIni"><?= (int) $tapHariIni; ?></span>
                <span class="nfc-angka-ket"><?= (int) $tapBerhasilHariIni; ?> tercatat sebagai absen</span>
             </span>
          </button>
@@ -420,9 +420,9 @@ $persenKartu = $totalSiswa > 0 ? (int) round(count($siswaBerkartu) / $totalSiswa
                   </form>
                <?php endif; ?>
             </div>
-            <?php if (empty($log)) : ?>
-               <div class="nfc-kosong"><i class="material-icons">history</i>Belum ada tap dari reader.</div>
-            <?php else : ?>
+            <!-- tabel selalu dibuat (disembunyikan saat kosong) agar tap baru lewat MQTT bisa langsung masuk -->
+            <div class="nfc-kosong" id="logKosong"<?= empty($log) ? '' : ' style="display:none"'; ?>><i class="material-icons">history</i>Belum ada tap dari reader.</div>
+            <div id="logIsi"<?= empty($log) ? ' style="display:none"' : ''; ?>>
                <div class="nfc-alat">
                   <div class="nfc-cari">
                      <i class="material-icons">search</i>
@@ -467,7 +467,7 @@ $persenKartu = $totalSiswa > 0 ? (int) round(count($siswaBerkartu) / $totalSiswa
                   </table>
                   <div class="nfc-kosong" id="logTidakAda" style="display:none">Tidak ada log yang cocok.</div>
                </div>
-            <?php endif; ?>
+            </div>
          </div>
       </section>
 
@@ -1110,6 +1110,12 @@ $persenKartu = $totalSiswa > 0 ? (int) round(count($siswaBerkartu) / $totalSiswa
       tr.append($('<td class="sel-hasil">').html('<span class="nfc-badge info">Diterima (MQTT)</span>'));
       tr.append($('<td class="rapat">'));
       tbody.prepend(tr);
+      $('#logKosong').hide();
+      $('#logIsi').show();
+      // angka di tab "Log tap" dan kotak "Tap hari ini" ikut bertambah
+      $('.nfc-tab[data-tab="log"] .nfc-hitung, #angkaTapHariIni').each(function() {
+         $(this).text((parseInt($(this).text(), 10) || 0) + 1);
+      });
    }
 
    // Isi pilihan reader tujuan perintah (hanya saat daftar nama berubah)
