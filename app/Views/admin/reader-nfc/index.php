@@ -282,6 +282,7 @@ $persenKartu = $totalSiswa > 0 ? (int) round(count($siswaBerkartu) / $totalSiswa
                            <button type="button" class="nfc-tombol garis penuh" id="btnUsb">
                               <i class="material-icons">usb</i> <span id="btnUsbTeks">Hubungkan reader USB</span>
                            </button>
+                           <button type="button" class="nfc-tombol penuh mt-2" id="btnUsbDaftar" hidden>Aktifkan mode daftar</button>
                            <div class="nfc-usb-baris">
                               <span class="nfc-titik" id="usbTitik"></span>
                               <span class="nfc-usb-status" id="usbStatus">Belum terhubung</span>
@@ -775,10 +776,15 @@ $persenKartu = $totalSiswa > 0 ? (int) round(count($siswaBerkartu) / $totalSiswa
 
    /* ---------- Reader USB (Web Serial, firmware V1.4+) ----------
     * Perintah "daftar" membuat tap tidak dicatat sebagai absen dan UID dikirim
-    * sebagai baris "UID:DE AD BE EF". Izin port diingat browser, jadi setelah
-    * form dikirim (halaman dimuat ulang) reader tersambung kembali otomatis.
+    * sebagai baris "UID:DE AD BE EF". Mode reader HANYA diubah lewat tombol di
+    * halaman ini (atau tombol di reader): menyambungkan USB tidak mengubahnya.
+    * Izin port diingat browser, jadi setelah form dikirim (halaman dimuat ulang)
+    * reader tersambung kembali, dan mode daftar yang tadi diaktifkan lewat tombol
+    * dipulihkan (membuka port bisa membuat ESP32 menyala ulang).
     */
-   const usb = { port: null, reader: null, writer: null, pipa: null, aktif: false, siap: false, terakhir: [] };
+   const usb = { port: null, reader: null, writer: null, pipa: null, aktif: false, daftar: false, menunggu: false,
+      pulihkanSampai: 0, pewaktu: null, terakhir: [] };
+   const JEDA_PULIH = 10000; // ms sesudah tersambung ulang; reader yang menyala ulang di luar ini dibiarkan
 
    function usbStatus(teks, keadaan) {
       $('#usbStatus').text(teks);
@@ -793,21 +799,55 @@ $persenKartu = $totalSiswa > 0 ? (int) round(count($siswaBerkartu) / $totalSiswa
       if (usb.writer) await usb.writer.write(new TextEncoder().encode(perintah + '\n'));
    }
 
-   async function usbHubungkan(port) {
+   async function usbHubungkan(port, sambungUlang) {
       usb.port = port;
       await port.open({ baudRate: 115200 });
       // lepas DTR/RTS supaya ESP32 tidak tertahan di mode reset
       try { await port.setSignals({ dataTerminalReady: false, requestToSend: false }); } catch (e) {}
       usb.writer = port.writable.getWriter();
       usb.aktif = true;
-      usb.siap = false;
+      usb.daftar = false;
+      usb.menunggu = false;
       usb.terakhir = [];
       sessionStorage.setItem('nfcUsb', '1');
       $('#btnUsbTeks').text('Putuskan');
-      usbStatus('Menyiapkan reader...', 'proses');
-      setTimeout(() => usbKirim('daftar'), 1500);
-      setTimeout(usbCekBalasan, 6000);
+      usbTombolDaftar();
       usbBaca();
+      if (sambungUlang && sessionStorage.getItem('nfcUsbDaftar') === '1') {
+         usb.pulihkanSampai = Date.now() + JEDA_PULIH;
+         usbStatus('Memulihkan mode daftar...', 'proses');
+         usb.pewaktu = setTimeout(usbMintaDaftar, 1500);
+      } else {
+         sessionStorage.removeItem('nfcUsbDaftar');
+         usb.pulihkanSampai = 0;
+         usbStatus('Terhubung, mode reader tidak diubah', 'siap');
+      }
+   }
+
+   function usbTombolDaftar() {
+      $('#btnUsbDaftar').prop('hidden', !usb.aktif).toggleClass('garis', usb.daftar)
+         .text(usb.daftar ? 'Matikan mode daftar' : 'Aktifkan mode daftar');
+   }
+
+   // Dipanggil hanya sesudah admin menekan tombol (atau memulihkan pilihan itu)
+   function usbMintaDaftar() {
+      if (!usb.aktif) return;
+      clearTimeout(usb.pewaktu);
+      usb.menunggu = true;
+      usbStatus('Mengaktifkan mode daftar...', 'proses');
+      usbKirim('daftar');
+      usb.pewaktu = setTimeout(usbCekBalasan, 6000);
+   }
+
+   // Keadaan mode menurut balasan reader
+   function usbAturMode(daftar) {
+      clearTimeout(usb.pewaktu);
+      usb.menunggu = false;
+      usb.daftar = daftar;
+      usbCatatan('');
+      usbTombolDaftar();
+      if (daftar) usbStatus('Mode daftar aktif, tempelkan kartu', 'siap');
+      else usbStatus('Terhubung, reader dalam mode absen', 'siap');
    }
 
    async function usbBaca() {
@@ -833,7 +873,7 @@ $persenKartu = $totalSiswa > 0 ? (int) round(count($siswaBerkartu) / $totalSiswa
 
    // Reader tidak membalas "MODE:DAFTAR": tampilkan data terakhir supaya penyebabnya terlihat
    function usbCekBalasan() {
-      if (!usb.aktif || usb.siap) return;
+      if (!usb.aktif || !usb.menunggu) return;
       usbKirim('daftar');
       const diterima = usb.terakhir.length
          ? '<pre class="mb-1 mt-1" style="white-space:pre-wrap;font-size:11px">' + escHtml(usb.terakhir.join('\n')) + '</pre>'
@@ -841,7 +881,7 @@ $persenKartu = $totalSiswa > 0 ? (int) round(count($siswaBerkartu) / $totalSiswa
       usbCatatan('<b>Reader belum merespons.</b>' + diterima +
          'Pastikan firmware reader minimal V1.4, port yang dipilih adalah ESP32 (usbserial / CP210x / CH340), dan Serial Monitor Arduino tertutup.', 'warning');
       usbStatus('Belum ada balasan, mencoba lagi...', 'proses');
-      setTimeout(usbCekBalasan, 6000);
+      usb.pewaktu = setTimeout(usbCekBalasan, 6000);
    }
 
    function usbBaris(baris) {
@@ -850,17 +890,26 @@ $persenKartu = $totalSiswa > 0 ? (int) round(count($siswaBerkartu) / $totalSiswa
          if (usb.terakhir.length > 8) usb.terakhir.shift();
       }
       if (baris.startsWith('STATUS:PN532_ERROR')) {
-         usb.siap = true; // reader menjawab, masalahnya di modul PN532
+         usb.menunggu = false; // reader menjawab, masalahnya di modul PN532
+         clearTimeout(usb.pewaktu);
          usbCatatan('<b>Modul PN532 tidak terdeteksi.</b> Periksa kabel & saklar DIP PN532, lalu cabut-colok daya. Detail ada di Serial Monitor.', 'danger');
          usbStatus('PN532 bermasalah', 'error');
-      } else if (baris.startsWith('STATUS:SIAP')) {
-         usbCatatan('');
-         usbKirim('daftar'); // reader baru menyala / restart
+      } else if (baris.startsWith('STATUS:SIAP')) { // reader baru menyala
+         const daftar = baris.includes('MODE:DAFTAR');
+         if (!daftar && Date.now() < usb.pulihkanSampai) usbMintaDaftar(); // menyala ulang karena port dibuka lagi
+         else {
+            if (!daftar) sessionStorage.removeItem('nfcUsbDaftar');
+            usbAturMode(daftar);
+         }
       } else if (baris.startsWith('MODE:DAFTAR')) {
-         usb.siap = true;
-         usbCatatan('');
-         usbStatus('Siap, tempelkan kartu', 'siap');
+         usbAturMode(true);
+         if (baris.includes('diatur tetap')) usbCatatan('Mode daftar diatur tetap di web reader; ubah di Pengaturan reader atau tahan tombolnya 5 detik.', 'warning');
+      } else if (baris.startsWith('MODE:NORMAL')) { // dimatikan dari tombol reader / web
+         sessionStorage.removeItem('nfcUsbDaftar');
+         usb.pulihkanSampai = 0;
+         usbAturMode(false);
       } else if (baris.startsWith('UID:')) {
+         if (!usb.daftar) usbAturMode(true); // UID hanya dikirim reader dalam mode daftar
          bukaTab('daftar'); // kartu di-tap saat sedang membuka tab lain
          setUid(baris.slice(4).trim());
       }
@@ -868,13 +917,19 @@ $persenKartu = $totalSiswa > 0 ? (int) round(count($siswaBerkartu) / $totalSiswa
 
    async function usbPutuskan() {
       usb.aktif = false;
+      clearTimeout(usb.pewaktu);
+      const diaktifkanDiSini = sessionStorage.getItem('nfcUsbDaftar') === '1';
       sessionStorage.removeItem('nfcUsb');
-      try { await usbKirim('selesai'); } catch (e) {}
+      sessionStorage.removeItem('nfcUsbDaftar');
+      // mode daftar yang diaktifkan lewat tombol di sini dimatikan lagi; mode lain dibiarkan
+      if (diaktifkanDiSini) try { await usbKirim('selesai'); } catch (e) {}
       try { await usb.reader.cancel(); } catch (e) {}
       try { await usb.pipa; } catch (e) {}
       try { usb.writer.releaseLock(); } catch (e) {}
       try { await usb.port.close(); } catch (e) {}
       usb.port = usb.reader = usb.writer = usb.pipa = null;
+      usb.daftar = usb.menunggu = false;
+      usbTombolDaftar();
       $('#btnUsbTeks').text('Hubungkan reader USB');
       usbStatus('Belum terhubung');
       usbCatatan('');
@@ -966,10 +1021,21 @@ $persenKartu = $totalSiswa > 0 ? (int) round(count($siswaBerkartu) / $totalSiswa
                }
             }
          });
+         $('#btnUsbDaftar').on('click', function() {
+            if (!usb.daftar) {
+               sessionStorage.setItem('nfcUsbDaftar', '1');
+               usbMintaDaftar();
+            } else {
+               sessionStorage.removeItem('nfcUsbDaftar');
+               usb.pulihkanSampai = 0;
+               usbStatus('Mematikan mode daftar...', 'proses');
+               usbKirim('selesai');
+            }
+         });
          // sambung ulang otomatis setelah halaman dimuat ulang (mis. sesudah Daftarkan)
          if (sessionStorage.getItem('nfcUsb') === '1') {
             navigator.serial.getPorts().then((ports) => {
-               if (ports.length) usbHubungkan(ports[0]).catch(() => sessionStorage.removeItem('nfcUsb'));
+               if (ports.length) usbHubungkan(ports[0], true).catch(() => sessionStorage.removeItem('nfcUsb'));
             });
          }
       }
