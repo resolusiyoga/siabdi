@@ -38,7 +38,7 @@ class ReaderNfc extends BaseController
             'apiAktif'  => (string) env('READER_API_KEY', '') !== '',
             'apiUrl'    => rtrim(base_url('api/reader'), '/'),
             'jadwal'    => $reader->jadwal(),
-            'kartuBaru' => $db->table('tb_nfc_kartu_baru')->orderBy('terakhir', 'DESC')->get()->getResultArray(),
+            'kartuBaru' => $this->daftarKartuBaru(),
             'siswaTanpaKartu' => $db->table('tb_siswa')->select($siswaSelect)
                 ->join('tb_kelas', 'tb_kelas.id_kelas = tb_siswa.id_kelas', 'left')
                 ->join('tb_jurusan', 'tb_jurusan.id = tb_kelas.id_jurusan', 'left')
@@ -78,13 +78,29 @@ class ReaderNfc extends BaseController
         return view('admin/reader-nfc/index', $data);
     }
 
-    /** Status reader (JSON) untuk penyegaran berkala di halaman */
+    /** Kartu yang sudah di-tap tetapi belum terdaftar, terbaru di atas */
+    private function daftarKartuBaru(): array
+    {
+        $rows = db_connect()->table('tb_nfc_kartu_baru')->orderBy('terakhir', 'DESC')->get()->getResultArray();
+
+        return array_map(static fn($k) => [
+            'uid'       => $k['uid'],
+            'waktu'     => date('d/m H:i', strtotime($k['terakhir'])),
+            'perangkat' => $k['perangkat'],
+            'jumlah'    => (int) $k['jumlah'],
+        ], $rows);
+    }
+
+    /** Status reader & kartu baru (JSON) untuk penyegaran berkala di halaman */
     public function statusReader()
     {
         if (!isSuperadmin()) {
             return $this->response->setStatusCode(403)->setJSON(['error' => 'khusus superadmin']);
         }
-        return $this->response->setJSON(['readers' => ReaderNfcLib::daftarReader()]);
+        return $this->response->setJSON([
+            'readers'   => ReaderNfcLib::daftarReader(),
+            'kartuBaru' => $this->daftarKartuBaru(),
+        ]);
     }
 
     /** Metode & interval laporan status; reader mengambilnya dari balasan heartbeat */

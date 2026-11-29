@@ -134,6 +134,8 @@ $persenKartu = $totalSiswa > 0 ? (int) round(count($siswaBerkartu) / $totalSiswa
    .nfc-baru { list-style: none; margin: 0; padding: 0; max-height: 470px; overflow-y: auto; }
    .nfc-baru li { display: flex; align-items: center; gap: 8px; border: 1px solid var(--garis); border-radius: 10px; padding: 10px 8px 10px 12px; margin-bottom: 8px; }
    .nfc-baru li.dipilih { border-color: var(--hijau); background: var(--hijau-muda); }
+   .nfc-baru li.anyar { animation: nfcAnyar 2.5s ease-out; }
+   @keyframes nfcAnyar { from { background: #fff3c4; border-color: #e0a800; } }
    .nfc-baru .isi { flex: 1; min-width: 0; }
    .nfc-baru b { display: block; font-weight: 600; }
    .nfc-baru form { margin: 0; display: flex; }
@@ -226,12 +228,12 @@ $persenKartu = $totalSiswa > 0 ? (int) round(count($siswaBerkartu) / $totalSiswa
                <span class="nfc-angka-ket"><?= count($siswaTanpaKartu); ?> belum punya kartu</span>
             </span>
          </button>
-         <button type="button" class="nfc-angka <?= empty($kartuBaru) ? '' : 'perhatian'; ?>" data-tab="daftar">
+         <button type="button" class="nfc-angka" data-tab="daftar" id="angkaBaru">
             <span class="nfc-angka-ikon"><i class="material-icons">contactless</i></span>
             <span class="nfc-angka-isi">
                <span class="nfc-angka-judul">Kartu baru</span>
-               <span class="nfc-angka-nilai"><?= count($kartuBaru); ?></span>
-               <span class="nfc-angka-ket"><?= empty($kartuBaru) ? 'Tidak ada yang menunggu' : 'Menunggu didaftarkan'; ?></span>
+               <span class="nfc-angka-nilai" id="statBaru">0</span>
+               <span class="nfc-angka-ket" id="statBaruKet">Tidak ada yang menunggu</span>
             </span>
          </button>
          <button type="button" class="nfc-angka" data-tab="log">
@@ -245,8 +247,7 @@ $persenKartu = $totalSiswa > 0 ? (int) round(count($siswaBerkartu) / $totalSiswa
       </div>
 
       <div class="nfc-tabs" role="tablist">
-         <button type="button" role="tab" class="nfc-tab aktif" data-tab="daftar" aria-selected="true">Pendaftaran
-            <?php if (!empty($kartuBaru)) : ?><span class="nfc-hitung perhatian"><?= count($kartuBaru); ?></span><?php endif; ?></button>
+         <button type="button" role="tab" class="nfc-tab aktif" data-tab="daftar" aria-selected="true">Pendaftaran <span class="nfc-hitung perhatian" id="tabBaru" hidden></span></button>
          <button type="button" role="tab" class="nfc-tab" data-tab="kartu" aria-selected="false">Kartu terdaftar <span class="nfc-hitung"><?= count($siswaBerkartu); ?></span></button>
          <button type="button" role="tab" class="nfc-tab" data-tab="log" aria-selected="false">Log tap <span class="nfc-hitung"><?= (int) $jumlahLog; ?></span></button>
          <button type="button" role="tab" class="nfc-tab" data-tab="reader" aria-selected="false">Reader <span class="nfc-titik" id="tabReaderTitik"></span></button>
@@ -340,26 +341,19 @@ $persenKartu = $totalSiswa > 0 ? (int) round(count($siswaBerkartu) / $totalSiswa
                      <p class="nfc-kecil">Sudah di-tap di reader, belum terdaftar.</p>
                   </div>
                </div>
-               <?php if (empty($kartuBaru)) : ?>
-                  <div class="nfc-kosong"><i class="material-icons">done_all</i>Belum ada kartu baru.</div>
-               <?php else : ?>
-                  <ul class="nfc-baru">
-                     <?php foreach ($kartuBaru as $k) : ?>
-                        <li data-uid="<?= esc($k['uid']); ?>">
-                           <div class="isi">
-                              <b class="nfc-mono"><?= esc($k['uid']); ?></b>
-                              <span class="nfc-kecil"><?= esc($tglJam($k['terakhir'])); ?> · <?= esc($k['perangkat']); ?> · <?= (int) $k['jumlah']; ?>×</span>
-                           </div>
-                           <button type="button" class="nfc-tombol kecil pilih-uid" data-uid="<?= esc($k['uid']); ?>">Pilih</button>
-                           <form action="<?= base_url('admin/reader-nfc/abaikan'); ?>" method="post">
-                              <?= csrf_field() ?>
-                              <input type="hidden" name="uid" value="<?= esc($k['uid']); ?>">
-                              <button type="submit" class="nfc-ikon-tombol" title="Abaikan kartu ini" aria-label="Abaikan kartu ini"><i class="material-icons">close</i></button>
-                           </form>
-                        </li>
-                     <?php endforeach; ?>
-                  </ul>
-               <?php endif; ?>
+               <div class="nfc-kosong" id="baruKosong" hidden><i class="material-icons">done_all</i>Belum ada kartu baru.</div>
+               <ul class="nfc-baru" id="daftarBaru" aria-live="polite"></ul>
+               <template id="tplKartuBaru">
+                  <li>
+                     <div class="isi"><b class="nfc-mono"></b><span class="nfc-kecil"></span></div>
+                     <button type="button" class="nfc-tombol kecil pilih-uid">Pilih</button>
+                     <form action="<?= base_url('admin/reader-nfc/abaikan'); ?>" method="post">
+                        <?= csrf_field() ?>
+                        <input type="hidden" name="uid" class="uid-abaikan">
+                        <button type="submit" class="nfc-ikon-tombol" title="Abaikan kartu ini" aria-label="Abaikan kartu ini"><i class="material-icons">close</i></button>
+                     </form>
+                  </li>
+               </template>
             </aside>
          </div>
       </section>
@@ -696,6 +690,37 @@ $persenKartu = $totalSiswa > 0 ? (int) round(count($siswaBerkartu) / $totalSiswa
       $(pesanKosong).toggle(ada === 0);
    }
 
+   /* ---------- Kartu baru ---------- */
+   const dataBaru = { kunci: null, tap: {} }; // tap: UID -> jumlah tap terakhir ditampilkan
+
+   function tampilkanKartuBaru(list) {
+      const kunci = JSON.stringify(list);
+      if (kunci === dataBaru.kunci) return; // tidak berubah: daftar jangan digambar ulang
+      const awal = dataBaru.kunci === null;
+      const cetakan = document.getElementById('tplKartuBaru').content.firstElementChild;
+      const daftar = $('#daftarBaru').empty();
+      const tap = {};
+      list.forEach((k) => {
+         const li = $(cetakan.cloneNode(true)).attr('data-uid', k.uid)
+            .toggleClass('dipilih', k.uid === pilihan.uid)
+            .toggleClass('anyar', !awal && dataBaru.tap[k.uid] !== k.jumlah); // baru muncul / di-tap lagi
+         li.find('b').text(k.uid);
+         li.find('.isi span').text(k.waktu + ' · ' + k.perangkat + ' · ' + k.jumlah + '×');
+         li.find('.uid-abaikan').val(k.uid);
+         daftar.append(li);
+         tap[k.uid] = k.jumlah;
+      });
+      dataBaru.kunci = kunci;
+      dataBaru.tap = tap;
+
+      const n = list.length;
+      $('#baruKosong').prop('hidden', n > 0);
+      $('#tabBaru').prop('hidden', n === 0).text(n);
+      $('#statBaru').text(n);
+      $('#statBaruKet').text(n ? 'Menunggu didaftarkan' : 'Tidak ada yang menunggu');
+      $('#angkaBaru').toggleClass('perhatian', n > 0);
+   }
+
    function perbaruiRingkasan() {
       const siap = pilihan.uid && pilihan.id && !kartuTerdaftar[pilihan.uid];
       $('#btnDaftar').prop('disabled', !siap);
@@ -845,9 +870,10 @@ $persenKartu = $totalSiswa > 0 ? (int) round(count($siswaBerkartu) / $totalSiswa
          }
       });
 
-      /* kartu dari daftar "Kartu baru" */
-      $('.pilih-uid').on('click', function() {
-         setUid($(this).data('uid'));
+      /* kartu dari daftar "Kartu baru" (isinya diperbarui berkala) */
+      tampilkanKartuBaru(<?= json_encode($kartuBaru, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>);
+      $('#daftarBaru').on('click', '.pilih-uid', function() {
+         setUid($(this).closest('li').attr('data-uid'));
          const atas = $('#formDaftar').offset().top - 100;
          if ($(window).scrollTop() > atas) $('html, body').animate({ scrollTop: atas }, 200); // layar sempit
       });
@@ -915,12 +941,12 @@ $persenKartu = $totalSiswa > 0 ? (int) round(count($siswaBerkartu) / $totalSiswa
          document.body.appendChild(skrip);
       }
 
-      /* daftar reader + status online, diperbarui tiap 5 detik */
+      /* daftar reader + status online */
       if (document.getElementById('daftarReader')) {
          tampilkanReader(<?= json_encode($readers, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>);
-         setInterval(muatReader, 5000);
          setInterval(() => tampilkanReader(dataReader.list), 1000); // perbarui "x detik lalu"
       }
+      setInterval(muatStatus, 5000); // status reader & kartu baru dari server
    });
 
    /* ---------- Status reader ---------- */
@@ -1107,10 +1133,13 @@ $persenKartu = $totalSiswa > 0 ? (int) round(count($siswaBerkartu) / $totalSiswa
       ringkasanReader(list.length, offline);
    }
 
-   function muatReader() {
+   function muatStatus() {
       fetch('<?= base_url('admin/reader-nfc/status'); ?>', { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
          .then((r) => r.ok ? r.json() : Promise.reject())
-         .then((d) => tampilkanReader(d.readers || []))
+         .then((d) => {
+            if (document.getElementById('daftarReader')) tampilkanReader(d.readers || []);
+            if (d.kartuBaru) tampilkanKartuBaru(d.kartuBaru);
+         })
          .catch(() => {});
    }
 </script>
