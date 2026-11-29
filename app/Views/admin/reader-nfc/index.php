@@ -8,6 +8,7 @@ $labelHasil = [
    'belum_masuk'      => ['Belum absen masuk', 'warn'],
    'di_luar_jadwal'   => ['Di luar jadwal', 'warn'],
    'tidak_terdaftar'  => ['Belum terdaftar', 'bad'],
+   'mode_daftar'      => ['Mode daftar', 'info'],
    'diproses'         => ['Diproses', 'info'],
 ];
 $labelJenis = ['masuk' => 'Masuk', 'dzuhur' => 'Dzuhur', 'ashar' => 'Ashar', 'pulang' => 'Pulang'];
@@ -1059,6 +1060,7 @@ $persenKartu = $totalSiswa > 0 ? (int) round(count($siswaBerkartu) / $totalSiswa
    const HASIL_JS = {
       berhasil: ['Berhasil', 'ok'], sudah_absen: ['Sudah absen', 'info'], sudah_ada_status: ['Sudah ada status', 'info'],
       belum_masuk: ['Belum absen masuk', 'warn'], di_luar_jadwal: ['Di luar jadwal', 'warn'], tidak_terdaftar: ['Belum terdaftar', 'bad'],
+      mode_daftar: ['Mode daftar', 'info'],
    };
    const JENIS_JS = { masuk: 'Masuk', dzuhur: 'Dzuhur', ashar: 'Ashar', pulang: 'Pulang' };
 
@@ -1095,19 +1097,23 @@ $persenKartu = $totalSiswa > 0 ? (int) round(count($siswaBerkartu) / $totalSiswa
             jumlah: lama ? lama.jumlah + 1 : 1, diterima: Date.now() };
          tampilkanKartuBaru(dataBaru.server || []);
       }
-      if (isi.daftar === '1' || isi.duplikat === '1') return; // tidak dikirim ke server sebagai absen
+      // duplikat tidak dikirim ke server; tap mode daftar hanya disimpan firmware V1.25+ (disimpan=1)
+      if (isi.duplikat === '1' || (isi.daftar === '1' && isi.disimpan !== '1')) return;
+      // tap mode daftar tidak punya balasan hasil dari reader, jadi hasilnya sudah bisa ditentukan di sini
+      const hasilAwal = isi.daftar === '1' ? (terdaftar ? 'mode_daftar' : 'tidak_terdaftar') : '';
+      const [teksAwal, warnaAwal] = HASIL_JS[hasilAwal] || ['Diterima (MQTT)', 'info'];
 
       const tbody = $('#tabelLog tbody');
       if (!tbody.length) return;
       const nama = isi.nama || '';
-      const tr = $('<tr class="mqtt-baru">').attr('data-tap', kunciTap).attr('data-hasil', '')
+      const tr = $('<tr class="mqtt-baru">').attr('data-tap', kunciTap).attr('data-hasil', hasilAwal)
          .attr('data-cari', (nama + ' ' + isi.uid + ' ' + reader).toLowerCase());
       tr.append($('<td class="rapat">').text(jamPendek(+isi.waktu)));
       tr.append($('<td>').append($('<span class="sel-nama">').text(nama || isi.uid))
          .append(nama ? $('<div class="nfc-kecil nfc-mono">').text(isi.uid) : ''));
       tr.append($('<td>').text(reader).append(isi.mode && isi.mode !== 'otomatis' ? $('<div class="nfc-kecil">').text('mode ' + isi.mode) : ''));
       tr.append($('<td class="sel-jenis">').text('-'));
-      tr.append($('<td class="sel-hasil">').html('<span class="nfc-badge info">Diterima (MQTT)</span>'));
+      tr.append($('<td class="sel-hasil">').html('<span class="nfc-badge ' + warnaAwal + '">' + teksAwal + '</span>'));
       tr.append($('<td class="rapat">'));
       tbody.prepend(tr);
       $('#logKosong').hide();

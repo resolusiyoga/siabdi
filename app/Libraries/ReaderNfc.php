@@ -22,7 +22,8 @@ use CodeIgniter\I18n\Time;
  */
 class ReaderNfc
 {
-    public const MODE = ['otomatis', 'masuk', 'pulang', 'dzuhur', 'ashar'];
+    /** "daftar" = tap saat reader dalam mode daftar kartu: hanya dicatat di log, bukan absen */
+    public const MODE = ['otomatis', 'masuk', 'pulang', 'dzuhur', 'ashar', 'daftar'];
 
     public const LABEL_JENIS = [
         'masuk'  => 'Masuk',
@@ -287,6 +288,9 @@ class ReaderNfc
         }
 
         $idSiswa = (int) $siswa['id_siswa'];
+        // mode daftar kartu tidak boleh mengubah absensi
+        if ($mode === 'daftar') return ['mode_daftar', null, $idSiswa];
+
         $tanggal = $waktu->toDateString();
         $jam = $waktu->toTimeString();
 
