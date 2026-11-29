@@ -167,6 +167,11 @@ $persenKartu = $totalSiswa > 0 ? (int) round(count($siswaBerkartu) / $totalSiswa
    .nfc-metrik dd { margin: 2px 0 0; font-weight: 500; overflow-wrap: anywhere; }
    .nfc-metrik dd small { display: block; font-size: 11px; color: var(--abu); font-weight: 400; }
    .nfc-broker { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+   .nfc-perintah { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
+   .nfc-perintah .nfc-pilih { width: auto; min-width: 170px; flex: 1 1 170px; }
+   .nfc-perintah .nfc-tombol { flex: none; }
+   .nfc-perintah-status { flex-basis: 100%; }
+   .nfc-tabel tr.mqtt-baru td { background: #f3faee; }
 
    /* Pengaturan */
    .nfc-atur-tata { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
@@ -470,6 +475,34 @@ $persenKartu = $totalSiswa > 0 ? (int) round(count($siswaBerkartu) / $totalSiswa
       <section class="nfc-isi" id="panel-reader" role="tabpanel" hidden>
          <?php if ($mqttWeb) : ?>
             <div class="nfc-broker nfc-kecil"><span class="nfc-titik proses" id="brokerTitik"></span><span id="brokerStatus">Menghubungi broker MQTT...</span></div>
+            <div class="nfc-panel">
+               <div class="nfc-panel-kepala">
+                  <div>
+                     <h2>Kirim perintah</h2>
+                     <p class="nfc-kecil">Dikirim lewat broker MQTT, sampai ke reader dalam hitungan detik.</p>
+                  </div>
+               </div>
+               <div class="nfc-perintah">
+                  <select id="perintahReader" class="nfc-pilih" aria-label="Reader tujuan" autocomplete="off">
+                     <option value="_semua">Semua reader</option>
+                  </select>
+                  <select id="perintahJenis" class="nfc-pilih" aria-label="Perintah" autocomplete="off">
+                     <option value="sinkron|">Sinkron sekarang</option>
+                     <option value="siswa|">Perbarui daftar siswa</option>
+                     <option value="mode|masuk">Mode: Masuk</option>
+                     <option value="mode|dzuhur">Mode: Dzuhur</option>
+                     <option value="mode|ashar">Mode: Ashar</option>
+                     <option value="mode|pulang">Mode: Pulang</option>
+                     <option value="mode|otomatis">Mode: Otomatis</option>
+                     <option value="daftar|1">Mode daftar kartu: aktifkan</option>
+                     <option value="daftar|0">Mode daftar kartu: matikan</option>
+                     <option value="jam|">Samakan jam dengan komputer ini</option>
+                     <option value="restart|">Restart reader</option>
+                  </select>
+                  <button type="button" class="nfc-tombol" id="btnPerintah" disabled><i class="material-icons">send</i> Kirim</button>
+                  <span class="nfc-kecil nfc-perintah-status" id="perintahStatus">Menunggu broker tersambung...</span>
+               </div>
+            </div>
          <?php endif; ?>
          <?php if ($tabelReaderAda) : ?>
             <div id="daftarReader" class="nfc-reader-daftar"><div class="nfc-kecil">Memuat...</div></div>
@@ -691,9 +724,15 @@ $persenKartu = $totalSiswa > 0 ? (int) round(count($siswaBerkartu) / $totalSiswa
    }
 
    /* ---------- Kartu baru ---------- */
-   const dataBaru = { kunci: null, tap: {} }; // tap: UID -> jumlah tap terakhir ditampilkan
+   const dataBaru = { kunci: null, tap: {}, server: [], mqtt: {} }; // mqtt: UID -> kartu baru dari broker (belum sampai server)
+   const UMUR_KARTU_MQTT = 15 * 60 * 1000; // kartu dari MQTT disimpan sementara maks 15 menit
 
-   function tampilkanKartuBaru(list) {
+   function tampilkanKartuBaru(listServer) {
+      dataBaru.server = listServer;
+      const sekarang = Date.now();
+      const tambahan = Object.values(dataBaru.mqtt).filter((m) => sekarang - m.diterima < UMUR_KARTU_MQTT &&
+         !kartuTerdaftar[m.uid] && !listServer.some((k) => k.uid === m.uid));
+      const list = tambahan.concat(listServer);
       const kunci = JSON.stringify(list);
       if (kunci === dataBaru.kunci) return; // tidak berubah: daftar jangan digambar ulang
       const awal = dataBaru.kunci === null;
@@ -872,6 +911,17 @@ $persenKartu = $totalSiswa > 0 ? (int) round(count($siswaBerkartu) / $totalSiswa
 
       /* kartu dari daftar "Kartu baru" (isinya diperbarui berkala) */
       tampilkanKartuBaru(<?= json_encode($kartuBaru, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>);
+      /* kirim perintah ke reader lewat MQTT */
+      $('#btnPerintah').on('click', function() {
+         const tujuan = $('#perintahReader').val();
+         const [perintah, nilai] = String($('#perintahJenis').val()).split('|');
+         const label = $('#perintahJenis option:selected').text();
+         const namaTujuan = $('#perintahReader option:selected').text();
+         if (perintah === 'restart' && !confirm('Restart ' + namaTujuan + '? Reader berhenti sebentar (±10 detik).')) return;
+         const terkirim = kirimPerintah(tujuan, perintah, nilai || '');
+         $('#perintahStatus').text(terkirim ? '"' + label + '" dikirim ke ' + namaTujuan + '.' : 'Broker belum tersambung, perintah tidak terkirim.');
+      });
+
       $('#daftarBaru').on('click', '.pilih-uid', function() {
          setUid($(this).closest('li').attr('data-uid'));
          const atas = $('#formDaftar').offset().top - 100;
@@ -996,6 +1046,85 @@ $persenKartu = $totalSiswa > 0 ? (int) round(count($siswaBerkartu) / $totalSiswa
    const KUNCI_MQTT = ['versi', 'mode', 'ip', 'rssi', 'antrian', 'flash', 'siswa', 'pn532', 'jam_valid', 'rtc', 'uptime'];
    const mqttData = {}; // nama reader -> { online, isi, waktu }
    let mqttTersambung = false;
+   let mqttKlienWeb = null;
+   const SISWA_BERUBAH = <?= $siswaBerubah ? 'true' : 'false'; ?>; // baru daftar/lepas kartu: beri tahu reader
+   const HASIL_JS = {
+      berhasil: ['Berhasil', 'ok'], sudah_absen: ['Sudah absen', 'info'], sudah_ada_status: ['Sudah ada status', 'info'],
+      belum_masuk: ['Belum absen masuk', 'warn'], di_luar_jadwal: ['Di luar jadwal', 'warn'], tidak_terdaftar: ['Belum terdaftar', 'bad'],
+   };
+   const JENIS_JS = { masuk: 'Masuk', dzuhur: 'Dzuhur', ashar: 'Ashar', pulang: 'Pulang' };
+
+   function jamPendek(epoch) {
+      const d = epoch > 1700000000 ? new Date(epoch * 1000) : new Date();
+      const dua = (n) => String(n).padStart(2, '0');
+      return dua(d.getDate()) + '/' + dua(d.getMonth() + 1) + ' ' + dua(d.getHours()) + ':' + dua(d.getMinutes());
+   }
+
+   // Pesan di topik .../tap: kejadian tap (dari reader) atau hasil olahan server (diteruskan reader)
+   function terimaTap(topik, teks) {
+      const reader = String(topik).split('/').slice(-2)[0];
+      const isi = uraiPesan(teks);
+      if (!isi.uid) return;
+      const kunciTap = isi.uid + '|' + (isi.waktu || '');
+
+      if (isi.hasil !== undefined) { // hasil dari server: perbarui baris log
+         const tr = $('#tabelLog tbody tr').filter(function() { return $(this).attr('data-tap') === kunciTap; });
+         const [teksHasil, warna] = HASIL_JS[isi.hasil] || [isi.hasil, 'info'];
+         tr.find('.sel-hasil').html('<span class="nfc-badge ' + warna + '">' + escHtml(teksHasil) + '</span>');
+         tr.find('.sel-jenis').text(JENIS_JS[isi.jenis] || '-');
+         if (isi.nama) tr.find('.sel-nama').text(isi.nama);
+         return;
+      }
+
+      const terdaftar = isi.terdaftar === '1';
+      if (isi.daftar === '1') {
+         // reader dalam mode daftar: UID langsung masuk ke form pendaftaran (tanpa kabel USB)
+         setUid(isi.uid);
+      }
+      if (!terdaftar && !kartuTerdaftar[isi.uid]) {
+         const lama = dataBaru.mqtt[isi.uid];
+         dataBaru.mqtt[isi.uid] = { uid: isi.uid, waktu: jamPendek(+isi.waktu), perangkat: reader,
+            jumlah: lama ? lama.jumlah + 1 : 1, diterima: Date.now() };
+         tampilkanKartuBaru(dataBaru.server || []);
+      }
+      if (isi.daftar === '1' || isi.duplikat === '1') return; // tidak dikirim ke server sebagai absen
+
+      const tbody = $('#tabelLog tbody');
+      if (!tbody.length) return;
+      const nama = isi.nama || '';
+      const tr = $('<tr class="mqtt-baru">').attr('data-tap', kunciTap).attr('data-hasil', '')
+         .attr('data-cari', (nama + ' ' + isi.uid + ' ' + reader).toLowerCase());
+      tr.append($('<td class="rapat">').text(jamPendek(+isi.waktu)));
+      tr.append($('<td>').append($('<span class="sel-nama">').text(nama || isi.uid))
+         .append(nama ? $('<div class="nfc-kecil nfc-mono">').text(isi.uid) : ''));
+      tr.append($('<td>').text(reader).append(isi.mode && isi.mode !== 'otomatis' ? $('<div class="nfc-kecil">').text('mode ' + isi.mode) : ''));
+      tr.append($('<td class="sel-jenis">').text('-'));
+      tr.append($('<td class="sel-hasil">').html('<span class="nfc-badge info">Diterima (MQTT)</span>'));
+      tr.append($('<td class="rapat">'));
+      tbody.prepend(tr);
+   }
+
+   // Isi pilihan reader tujuan perintah (hanya saat daftar nama berubah)
+   let namaReaderPerintah = '';
+   function isiPilihanReader(list) {
+      const nama = list.map((r) => r.perangkat).sort();
+      const kunci = nama.join('|');
+      if (kunci === namaReaderPerintah) return;
+      namaReaderPerintah = kunci;
+      const pilih = $('#perintahReader');
+      const sebelumnya = pilih.val();
+      pilih.find('option:not([value="_semua"])').remove();
+      nama.forEach((n) => pilih.append($('<option>').val(n).text(n)));
+      if (sebelumnya && pilih.find('option').filter(function() { return this.value === sebelumnya; }).length) pilih.val(sebelumnya);
+   }
+
+   function kirimPerintah(tujuan, perintah, nilai) {
+      if (!mqttKlienWeb || !mqttTersambung) return false;
+      if (perintah === 'jam') nilai = String(Math.floor(Date.now() / 1000));
+      const topik = MQTT_CFG.awal + '/' + tujuan + '/perintah';
+      mqttKlienWeb.publish(topik, 'perintah=' + perintah + '\nnilai=' + nilai + '\n', { qos: 1, retain: false });
+      return true;
+   }
 
    // "kunci=nilai" per baris -> objek
    function uraiPesan(teks) {
@@ -1037,27 +1166,33 @@ $persenKartu = $totalSiswa > 0 ? (int) round(count($siswaBerkartu) / $totalSiswa
    }
 
    function sambungBroker() {
-      const klien = mqtt.connect(MQTT_CFG.url, {
+      const klien = mqttKlienWeb = mqtt.connect(MQTT_CFG.url, {
          username: MQTT_CFG.username, password: MQTT_CFG.password,
          clientId: 'madinah-web-' + Math.random().toString(16).slice(2, 10),
          keepalive: 30, reconnectPeriod: 5000, clean: true,
       });
       klien.on('connect', () => {
-         klien.subscribe(MQTT_CFG.topik, { qos: 1 }, (err, hasil) => {
-            if (err || (hasil && hasil.some((h) => h.qos === 128))) {
+         klien.subscribe([MQTT_CFG.topik, MQTT_CFG.topikTap], { qos: 1 }, (err, hasil) => {
+            if (err || (hasil && hasil[0] && hasil[0].qos === 128)) {
                statusBroker('Broker menolak subscribe, periksa hak akses user web. Status memakai server.', 'error');
                return;
             }
             mqttTersambung = true;
-            statusBroker('Broker MQTT tersambung', 'siap');
+            const tanpaTap = hasil && hasil[1] && hasil[1].qos === 128;
+            statusBroker(tanpaTap ? 'Broker tersambung, tetapi user web belum boleh subscribe topik tap' : 'Broker MQTT tersambung', tanpaTap ? 'proses' : 'siap');
+            $('#btnPerintah').prop('disabled', false);
+            $('#perintahStatus').text('Pilih reader dan perintah, lalu klik Kirim.');
+            if (SISWA_BERUBAH) kirimPerintah('_semua', 'siswa', ''); // reader langsung mengunduh daftar siswa terbaru
          });
       });
       klien.on('close', () => {
          mqttTersambung = false;
+         $('#btnPerintah').prop('disabled', true);
          statusBroker('Broker MQTT terputus, status memakai server. Mencoba lagi...', 'error');
       });
       klien.on('error', (e) => statusBroker('Broker MQTT: ' + e.message, 'error'));
       klien.on('message', (topik, isi) => {
+         if (String(topik).endsWith('/tap')) { terimaTap(topik, isi.toString()); return; }
          terimaPesan(topik, isi.toString(), Date.now());
          tampilkanReader(dataReader.list);
       });
@@ -1131,6 +1266,7 @@ $persenKartu = $totalSiswa > 0 ? (int) round(count($siswaBerkartu) / $totalSiswa
             metrik + '</article>';
       }).join(''));
       ringkasanReader(list.length, offline);
+      if (document.getElementById('perintahReader')) isiPilihanReader(list);
    }
 
    function muatStatus() {

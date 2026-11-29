@@ -55,6 +55,9 @@ class ReaderNfc
     /** Notifikasi WA hanya untuk tap yang belum lama (bukan antrian offline lama) */
     private const BATAS_UMUR_NOTIF = 900;
 
+    /** Rincian tap terakhir yang diproses terimaTap(): ['jenis' => ?string, 'id_siswa' => ?int] */
+    public array $tapTerakhir = ['jenis' => null, 'id_siswa' => null];
+
     private BaseConnection $db;
     private PresensiSiswaModel $presensi;
     private ?object $settings;
@@ -98,6 +101,8 @@ class ReaderNfc
             'username' => $user,
             'password' => $pass,
             'topik'    => self::TOPIK_AWAL . '/+/status',
+            'topikTap' => self::TOPIK_AWAL . '/+/tap',
+            'awal'     => self::TOPIK_AWAL,
         ];
     }
 
@@ -220,6 +225,7 @@ class ReaderNfc
             [$uid, $waktu->toDateTimeString(), $mode, 'diproses', $perangkat, Time::now('Asia/Jakarta')->toDateTimeString()]
         );
 
+        $this->tapTerakhir = ['jenis' => null, 'id_siswa' => null];
         if ($this->db->affectedRows() === 0) {
             return 'duplikat'; // sudah pernah diterima (reader mengirim ulang)
         }
@@ -232,6 +238,7 @@ class ReaderNfc
             'jenis'    => $jenis,
             'id_siswa' => $idSiswa,
         ]);
+        $this->tapTerakhir = ['jenis' => $jenis, 'id_siswa' => $idSiswa];
 
         return $hasil;
     }

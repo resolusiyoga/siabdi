@@ -73,6 +73,7 @@ class ReaderNfc extends BaseController
             'mqttSiap'       => ReaderNfcLib::mqttWeb() !== null,
             // kredensial broker hanya dikirim ke halaman bila mode MQTT dipakai
             'mqttWeb'        => ReaderNfcLib::metodeStatus($this->generalSettings) === 'mqtt' ? ReaderNfcLib::mqttWeb() : null,
+            'siswaBerubah'   => (bool) $this->session->getFlashdata('nfcSiswaBerubah'),
         ];
 
         return view('admin/reader-nfc/index', $data);
@@ -179,6 +180,7 @@ class ReaderNfc extends BaseController
         $pesan .= ' Reader memperbarui daftar siswa dalam ±10 menit.';
 
         $this->session->setFlashdata('success', $pesan);
+        $this->session->setFlashdata('nfcSiswaBerubah', 1);  // halaman memberi tahu reader lewat MQTT
         return redirect()->to(self::KE_HALAMAN);
     }
 
@@ -190,6 +192,7 @@ class ReaderNfc extends BaseController
         db_connect()->table('tb_siswa')->where('id_siswa', $idSiswa)->update(['uid_kartu' => null]);
 
         $this->session->setFlashdata('success', 'Kartu dilepas dari siswa. Kartu tersebut tidak bisa dipakai absen lagi.');
+        $this->session->setFlashdata('nfcSiswaBerubah', 1);
         return redirect()->to(self::KE_HALAMAN);
     }
 

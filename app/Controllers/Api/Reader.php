@@ -105,6 +105,8 @@ class Reader extends Controller
         $perangkat = $this->perangkat();
         ReaderNfc::catatReader($perangkat);
         $diproses = 0;
+        $hasilTap = [];   // dikirim balik ke reader: hasil tiap tap (firmware V1.24+ menampilkannya di OLED)
+        $namaSiswa = [];  // cache id_siswa -> nama
 
         try {
             foreach ($baris as $l) {
@@ -116,8 +118,17 @@ class Reader extends Controller
                 $mode = strtolower(trim($kolom[2] ?? 'otomatis'));
                 if (!in_array($mode, ReaderNfc::MODE, true)) $mode = 'otomatis';
 
-                $reader->terimaTap($uid, $epoch, $mode, $perangkat);
+                $hasil = $reader->terimaTap($uid, $epoch, $mode, $perangkat);
                 $diproses++;
+
+                $idSiswa = $reader->tapTerakhir['id_siswa'];
+                if ($idSiswa && !isset($namaSiswa[$idSiswa])) {
+                    $row = db_connect()->table('tb_siswa')->select('nama_siswa')->where('id_siswa', $idSiswa)->get()->getRowArray();
+                    $namaSiswa[$idSiswa] = $row['nama_siswa'] ?? '';
+                }
+                // epoch dikembalikan apa adanya agar reader bisa mencocokkan dengan tap miliknya
+                $hasilTap[] = 'H ' . $uid . '|' . $epoch . '|' . $hasil . '|' . ($reader->tapTerakhir['jenis'] ?? '') . '|'
+                    . str_replace(['|', "\r", "\n"], ' ', $idSiswa ? $namaSiswa[$idSiswa] : '');
             }
         } catch (\Throwable $e) {
             // Reader akan mengirim ulang batch ini; baris yang sudah tercatat
@@ -126,7 +137,8 @@ class Reader extends Controller
             return $this->teks('ERROR', 500);
         }
 
-        return $this->teks("OK $diproses");
+        // Baris pertama tetap "OK n" (firmware lama hanya membaca baris ini)
+        return $this->teks("OK $diproses" . ($hasilTap ? "\n" . implode("\n", $hasilTap) : ''));
     }
 
     /**
