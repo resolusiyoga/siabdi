@@ -1043,7 +1043,15 @@ $persenKartu = $totalSiswa > 0 ? (int) round(count($siswaBerkartu) / $totalSiswa
    /* ---------- MQTT: status dari broker, server tetap jadi cadangan ---------- */
    const MQTT_CFG = <?= json_encode($mqttWeb, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
    const MQTT_SEGAR = 90; // detik; reader mempublikasikan status tiap 30 detik
-   const KUNCI_MQTT = ['versi', 'mode', 'ip', 'rssi', 'antrian', 'flash', 'siswa', 'pn532', 'jam_valid', 'rtc', 'uptime'];
+   const KUNCI_MQTT = ['versi', 'mode', 'ip', 'rssi', 'antrian', 'flash', 'siswa', 'pn532', 'jam_valid', 'rtc', 'sumber_jam', 'uptime'];
+
+   // epoch (UTC) -> "2026-11-29 22:07:38" dalam WIB, sama dengan format rtc_waktu dari server
+   function waktuWib(epoch) {
+      const d = new Date((epoch + 7 * 3600) * 1000);
+      const dua = (n) => String(n).padStart(2, '0');
+      return d.getUTCFullYear() + '-' + dua(d.getUTCMonth() + 1) + '-' + dua(d.getUTCDate()) + ' ' +
+         dua(d.getUTCHours()) + ':' + dua(d.getUTCMinutes()) + ':' + dua(d.getUTCSeconds());
+   }
    const mqttData = {}; // nama reader -> { online, isi, waktu }
    let mqttTersambung = false;
    let mqttKlienWeb = null;
@@ -1157,6 +1165,11 @@ $persenKartu = $totalSiswa > 0 ? (int) round(count($siswaBerkartu) / $totalSiswa
       if (umur > MQTT_SEGAR) return server;
       const gabung = Object.assign({}, r);
       KUNCI_MQTT.forEach((k) => { if (m.isi[k] !== undefined) gabung[k] = m.isi[k]; });
+      // jam RTC dari pesan broker, dimajukan sebesar umur pesan agar terus berjalan di layar.
+      // Selisih terhadap jam server tetap dari laporan HTTP (jam browser bisa saja meleset).
+      const rtcEpoch = +m.isi.rtc_epoch;
+      if (rtcEpoch > 1700000000 && rtcEpoch < 4102444800) gabung.rtc_waktu = waktuWib(rtcEpoch + umur);
+      else if (m.isi.rtc !== undefined && m.isi.rtc !== 'ok') { gabung.rtc_waktu = null; gabung.rtc_selisih = null; }
       return { r: gabung, lalu: umur, online: true, sumber: 'mqtt' };
    }
 
