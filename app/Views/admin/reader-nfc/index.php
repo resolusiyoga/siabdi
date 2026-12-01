@@ -252,6 +252,7 @@ $persenKartu = $totalSiswa > 0 ? (int) round(count($siswaBerkartu) / $totalSiswa
          </button>
       </div>
 
+      <div id="pesanAksi"></div>
       <div class="nfc-tabs" role="tablist">
          <button type="button" role="tab" class="nfc-tab aktif" data-tab="daftar" aria-selected="true">Pendaftaran <span class="nfc-hitung perhatian" id="tabBaru" hidden></span></button>
          <button type="button" role="tab" class="nfc-tab" data-tab="kartu" aria-selected="false">Kartu terdaftar <span class="nfc-hitung"><?= count($siswaBerkartu); ?></span></button>
@@ -799,11 +800,47 @@ $persenKartu = $totalSiswa > 0 ? (int) round(count($siswaBerkartu) / $totalSiswa
       if (usb.writer) await usb.writer.write(new TextEncoder().encode(perintah + '\n'));
    }
 
+   /* ---------- Kirim form tanpa memuat ulang halaman (saat reader USB tersambung) ----------
+    * Memuat ulang halaman menutup lalu membuka lagi port USB, dan sinyal DTR/RTS-nya
+    * me-restart ESP32. Selama USB tersambung, daftar/lepas kartu dikirim lewat AJAX.
+    */
+   function tampilPesan(html, jenis) {
+      const kotak = $('<div class="alert alert-' + jenis + ' nfc-catatan">').html(html);
+      $('#pesanAksi').empty().append(kotak);
+      if (jenis === 'success') setTimeout(() => kotak.fadeOut(400, () => kotak.remove()), 8000);
+   }
+
+   function kirimTanpaMuatUlang(form, berhasil) {
+      const tombol = $(form).find('[type=submit]').prop('disabled', true);
+      $.ajax({ url: form.action, method: 'POST', data: $(form).serialize(), dataType: 'json' })
+         .done((r) => {
+            tampilPesan(r.pesan, 'success');
+            berhasil(r);
+            if (mqttTersambung) kirimPerintah('_semua', 'siswa', ''); // reader langsung mengunduh daftar siswa terbaru
+         })
+         .fail((x) => {
+            const pesan = x.responseJSON && x.responseJSON.pesan;
+            tampilPesan(pesan || 'Gagal menyimpan (HTTP ' + x.status + '). Coba lagi.', 'danger');
+         })
+         .always(function() {
+            const xhr = arguments[2] && arguments[2].getResponseHeader ? arguments[2] : arguments[0];
+            const token = xhr && xhr.getResponseHeader ? xhr.getResponseHeader('X-CSRF-Refresh') : null;
+            if (token) $('input[name="<?= csrf_token(); ?>"]').val(token);
+            tombol.prop('disabled', false);
+            perbaruiRingkasan();
+         });
+   }
+
    async function usbHubungkan(port, sambungUlang) {
       usb.port = port;
       await port.open({ baudRate: 115200 });
-      // lepas DTR/RTS supaya ESP32 tidak tertahan di mode reset
-      try { await port.setSignals({ dataTerminalReady: false, requestToSend: false }); } catch (e) {}
+      // Lepas DTR/RTS supaya ESP32 tidak tertahan di mode reset. RTS dilepas lebih dulu:
+      // pada rangkaian auto-reset ESP32, keadaan sesaat RTS=1 & DTR=0 menarik EN ke bawah
+      // (ESP32 restart). Urutan RTS lalu DTR hanya melewati RTS=0 & DTR=1 (aman).
+      try {
+         await port.setSignals({ requestToSend: false });
+         await port.setSignals({ dataTerminalReady: false });
+      } catch (e) {}
       usb.writer = port.writable.getWriter();
       usb.aktif = true;
       usb.daftar = false;
@@ -982,6 +1019,42 @@ $persenKartu = $totalSiswa > 0 ? (int) round(count($siswaBerkartu) / $totalSiswa
          setUid($(this).closest('li').attr('data-uid'));
          const atas = $('#formDaftar').offset().top - 100;
          if ($(window).scrollTop() > atas) $('html, body').animate({ scrollTop: atas }, 200); // layar sempit
+      });
+
+      /* daftar & lepas kartu tanpa memuat ulang halaman selama reader USB tersambung */
+      $('#formDaftar').on('submit', function(e) {
+         if (!usb.aktif) return; // tanpa USB: kirim biasa
+         e.preventDefault();
+         const uid = pilihan.uid, id = pilihan.id;
+         kirimTanpaMuatUlang(this, (r) => {
+            kartuTerdaftar[uid] = r.nama;
+            const el = $('.nfc-siswa').filter(function() { return this.getAttribute('data-id') === id; });
+            const kelas = el.attr('data-kelas');
+            el.remove();
+            if (!$('.nfc-siswa').filter(function() { return this.getAttribute('data-kelas') === kelas; }).length) {
+               $('.nfc-grup').filter(function() { return this.getAttribute('data-grup') === kelas; }).remove();
+            }
+            delete dataBaru.mqtt[uid];
+            dataBaru.kunci = null;
+            tampilkanKartuBaru(dataBaru.server.filter((k) => k.uid !== uid));
+            pilihan.id = pilihan.nama = pilihan.kelas = '';
+            $('#idSiswa').val('');
+            setUid('');
+            saringSiswa();
+            const hitung = $('.nfc-tab[data-tab="kartu"] .nfc-hitung');
+            hitung.text((parseInt(hitung.text(), 10) || 0) + 1);
+         });
+      });
+      $(document).on('submit', 'form[action$="reader-nfc/lepas"]', function(e) {
+         if (!usb.aktif || e.isDefaultPrevented()) return; // batal di dialog konfirmasi, atau tanpa USB
+         e.preventDefault();
+         const baris = $(this).closest('tr');
+         kirimTanpaMuatUlang(this, () => {
+            delete kartuTerdaftar[baris.find('.nfc-mono').text().trim()];
+            baris.remove();
+            const hitung = $('.nfc-tab[data-tab="kartu"] .nfc-hitung');
+            hitung.text(Math.max(0, (parseInt(hitung.text(), 10) || 0) - 1));
+         });
       });
 
       /* UID manual */

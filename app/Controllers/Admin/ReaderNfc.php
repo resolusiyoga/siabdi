@@ -139,6 +139,24 @@ class ReaderNfc extends BaseController
         return redirect()->to(self::KE_HALAMAN);
     }
 
+    /**
+     * Balasan aksi daftar/lepas. Saat reader USB tersambung, halaman mengirim
+     * form lewat AJAX supaya tidak dimuat ulang: memuat ulang halaman menutup
+     * dan membuka lagi port USB, dan sinyal DTR/RTS-nya me-restart ESP32.
+     */
+    private function hasilAksi(bool $berhasil, string $pesan, array $data = [])
+    {
+        if ($this->request->isAJAX()) {
+            return $this->response->setStatusCode($berhasil ? 200 : 422)
+                ->setJSON(['ok' => $berhasil, 'pesan' => $pesan] + $data);
+        }
+        $this->session->setFlashdata($berhasil ? 'success' : 'error', $pesan);
+        if ($berhasil) {
+            $this->session->setFlashdata('nfcSiswaBerubah', 1);  // halaman memberi tahu reader lewat MQTT
+        }
+        return redirect()->to(self::KE_HALAMAN);
+    }
+
     public function daftar()
     {
         if (!isSuperadmin()) return $this->tolakNonSuperadmin();
@@ -147,21 +165,18 @@ class ReaderNfc extends BaseController
         $idSiswa = (int) $this->request->getPost('id_siswa');
 
         if (!ReaderNfcLib::uidValid($uid)) {
-            $this->session->setFlashdata('error', 'UID kartu tidak valid');
-            return redirect()->to(self::KE_HALAMAN);
+            return $this->hasilAksi(false, 'UID kartu tidak valid');
         }
 
         $db = db_connect();
         $siswa = $db->table('tb_siswa')->where('id_siswa', $idSiswa)->get()->getRowArray();
         if (empty($siswa)) {
-            $this->session->setFlashdata('error', 'Pilih siswa terlebih dahulu');
-            return redirect()->to(self::KE_HALAMAN);
+            return $this->hasilAksi(false, 'Pilih siswa terlebih dahulu');
         }
 
         $pemilik = $db->table('tb_siswa')->select('nama_siswa')->where('uid_kartu', $uid)->get()->getRowArray();
         if (!empty($pemilik)) {
-            $this->session->setFlashdata('error', "Kartu $uid sudah dipakai oleh " . esc($pemilik['nama_siswa']));
-            return redirect()->to(self::KE_HALAMAN);
+            return $this->hasilAksi(false, "Kartu $uid sudah dipakai oleh " . esc($pemilik['nama_siswa']));
         }
 
         $db->table('tb_siswa')->where('id_siswa', $idSiswa)->update(['uid_kartu' => $uid]);
@@ -179,9 +194,7 @@ class ReaderNfc extends BaseController
         }
         $pesan .= ' Reader memperbarui daftar siswa dalam ±10 menit.';
 
-        $this->session->setFlashdata('success', $pesan);
-        $this->session->setFlashdata('nfcSiswaBerubah', 1);  // halaman memberi tahu reader lewat MQTT
-        return redirect()->to(self::KE_HALAMAN);
+        return $this->hasilAksi(true, $pesan, ['uid' => $uid, 'id_siswa' => $idSiswa, 'nama' => $siswa['nama_siswa']]);
     }
 
     public function lepas()
@@ -191,9 +204,7 @@ class ReaderNfc extends BaseController
         $idSiswa = (int) $this->request->getPost('id_siswa');
         db_connect()->table('tb_siswa')->where('id_siswa', $idSiswa)->update(['uid_kartu' => null]);
 
-        $this->session->setFlashdata('success', 'Kartu dilepas dari siswa. Kartu tersebut tidak bisa dipakai absen lagi.');
-        $this->session->setFlashdata('nfcSiswaBerubah', 1);
-        return redirect()->to(self::KE_HALAMAN);
+        return $this->hasilAksi(true, 'Kartu dilepas dari siswa. Kartu tersebut tidak bisa dipakai absen lagi.', ['id_siswa' => $idSiswa]);
     }
 
     /**
