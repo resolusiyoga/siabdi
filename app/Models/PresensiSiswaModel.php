@@ -195,6 +195,30 @@ class PresensiSiswaModel extends Model implements PresensiInterface
    }
 
    /**
+    * Jumlah siswa yang sudah absen Dzuhur, Ashar, dan Pulang pada tanggal atau
+    * rentang tanggal (rentang: dihitung per siswa per hari, sama seperti Hadir).
+    *
+    * @return array{dzuhur:int, ashar:int, pulang:int}
+    */
+   public function hitungSudahAbsen(string $awal, string $akhir): array
+   {
+      // COUNT(kolom) hanya menghitung baris yang jamnya sudah terisi
+      $baris = $this->db->table($this->table)
+         ->select('COUNT(tb_presensi_siswa.jam_dzuhur) AS dzuhur, COUNT(tb_presensi_siswa.jam_ashar) AS ashar, '
+            . 'COUNT(tb_presensi_siswa.jam_keluar) AS pulang', false)
+         ->join('tb_siswa', 'tb_siswa.id_siswa = tb_presensi_siswa.id_siswa')
+         ->where('tb_presensi_siswa.tanggal >=', $awal)
+         ->where('tb_presensi_siswa.tanggal <=', $akhir)
+         ->get()->getRowArray();
+
+      return [
+         'dzuhur' => (int) ($baris['dzuhur'] ?? 0),
+         'ashar'  => (int) ($baris['ashar'] ?? 0),
+         'pulang' => (int) ($baris['pulang'] ?? 0),
+      ];
+   }
+
+   /**
     * N siswa dengan jam_masuk paling awal pada tanggal tertentu (atau
     * rentang tanggal, kalau $akhir diisi) -- dipakai kartu "Datang
     * Tercepat" di dashboard.

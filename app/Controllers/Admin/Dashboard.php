@@ -116,6 +116,7 @@ class Dashboard extends BaseController
          ],
 
          'jumlahTerlambatSiswa' => count($siswaTerlambatSemua),
+         'jumlahSudahAbsen' => $this->presensiSiswaModel->hitungSudahAbsen($tanggalAwal, $tanggalAkhir),
          'batasAbsenMasuk' => $batasAbsenMasuk,
 
          'siswaTercepat' => $this->petakanFoto($this->presensiSiswaModel->getTercepatByTanggal($tanggalAwal, 10, null, $tanggalAkhir)),

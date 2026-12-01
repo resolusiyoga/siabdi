@@ -215,6 +215,19 @@
                                 <h3><?= $jumlahTerlambatSiswa; ?></h3>
                             </div>
                         </div>
+
+                        <hr class="my-3">
+                        <div class="small text-muted text-center mb-2">Sudah absen</div>
+                        <div class="row text-center">
+                            <?php $jumlahHadir = $jumlahKehadiranSiswa['hadir']; ?>
+                            <?php foreach (['dzuhur' => ['Dzuhur', 'wb_sunny'], 'ashar' => ['Ashar', 'wb_twilight'], 'pulang' => ['Pulang', 'logout']] as $kunci => [$nama, $ikon]) : ?>
+                                <div class="col" <?= $kunci === 'dzuhur' ? '' : 'style="border-left:1px dashed #ddd;"'; ?>>
+                                    <h4 class="text-primary"><i class="material-icons d-none d-sm-inline" style="font-size:18px; vertical-align:text-bottom;"><?= $ikon; ?></i> <b><?= $nama; ?></b></h4>
+                                    <h3><?= $jumlahSudahAbsen[$kunci]; ?></h3>
+                                    <small class="text-muted">dari <?= $jumlahHadir; ?> hadir<?= $jumlahHadir > 0 ? ' (' . (int) round($jumlahSudahAbsen[$kunci] / $jumlahHadir * 100) . '%)' : ''; ?></small>
+                                </div>
+                            <?php endforeach; ?>
+                        </div>
                     </div>
                 </div>
             </div>
