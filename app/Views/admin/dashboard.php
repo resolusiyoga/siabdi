@@ -52,6 +52,77 @@
     #dashboardPage .row.text-center h3 {
         margin-bottom: 0;
     }
+
+    /* ---------- Panel Absensi Siswa ---------- */
+    .ab-panel { --hijau: #386C0B; --hijau-tua: #293F14; --jalur: #e4efd9; --teks: #1f2a18; --abu: #66705f; --garis: #e6ebe1;
+        background: #fff; border-radius: 16px; box-shadow: 0 2px 14px rgba(41, 63, 20, .10); overflow: hidden; margin-bottom: 20px; color: var(--teks); }
+    .ab-panel h4, .ab-panel p { margin: 0; }
+    .ab-kepala { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 24px;
+        background: linear-gradient(115deg, #46860f 0%, #386C0B 45%, #293F14 100%); color: #fff; }
+    .ab-kepala h4 { font-size: 22px; font-weight: 600; line-height: 1.25; }
+    .ab-kepala p { display: flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 14px; opacity: .88; }
+    .ab-kepala p .material-icons { font-size: 17px; }
+    .ab-hadir { display: flex; align-items: center; gap: 14px; }
+    .ab-cincin { width: 76px; height: 76px; border-radius: 50%; flex: none; display: flex; align-items: center; justify-content: center;
+        background: radial-gradient(closest-side, #33600c 76%, transparent 78%), conic-gradient(#b8f07c calc(var(--persen) * 1%), rgba(255, 255, 255, .22) 0); }
+    .ab-cincin span { font-size: 21px; font-weight: 700; }
+    .ab-cincin small { font-size: 12px; font-weight: 500; }
+    .ab-hadir-angka { font-size: 30px; font-weight: 700; line-height: 1.1; }
+    .ab-hadir-angka small { font-size: 14px; font-weight: 400; opacity: .85; }
+    .ab-hadir-ket { font-size: 13px; opacity: .88; }
+
+    .ab-sesi { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; padding: 20px 24px; }
+    .ab-kotak { border: 1px solid var(--garis); border-radius: 14px; padding: 14px 16px; background: linear-gradient(180deg, #fbfdf9, #fff);
+        transition: transform .15s, box-shadow .15s; min-width: 0; }
+    .ab-kotak:hover { transform: translateY(-2px); box-shadow: 0 8px 18px rgba(41, 63, 20, .10); }
+    .ab-kotak-atas { display: flex; align-items: center; gap: 10px; }
+    .ab-ikon { width: 38px; height: 38px; border-radius: 11px; display: flex; align-items: center; justify-content: center; flex: none; background: var(--hijau); color: #fff; }
+    .ab-ikon .material-icons { font-size: 21px; }
+    .ab-nama { font-size: 15px; font-weight: 600; flex: 1; min-width: 0; }
+    .ab-persen { font-size: 12px; font-weight: 700; color: var(--hijau-tua); background: var(--jalur); border-radius: 20px; padding: 2px 9px; }
+    .ab-angka { font-size: 38px; font-weight: 700; line-height: 1.15; margin: 10px 0 8px; }
+    .ab-angka small { font-size: 13px; font-weight: 400; color: var(--abu); white-space: nowrap; }
+    .ab-batang { height: 8px; border-radius: 8px; background: var(--jalur); overflow: hidden; }
+    .ab-batang span { display: block; height: 100%; border-radius: 8px; background: var(--hijau); animation: abIsi .8s ease-out; }
+    @keyframes abIsi { from { width: 0; } }
+    .ab-ket { display: flex; align-items: center; gap: 4px; margin-top: 8px; font-size: 13px; color: var(--abu); }
+    .ab-ket.sisa { color: var(--teks); font-weight: 500; }
+    .ab-ket.lengkap { color: #006c10; font-weight: 600; }
+    .ab-ket .material-icons { font-size: 17px; }
+    .ab-kotak.kosong { background: #fafbf9; }
+    .ab-kotak.kosong .ab-ikon { background: var(--jalur); color: var(--hijau); }
+    .ab-kotak.kosong .ab-angka { color: #9aa393; }
+
+    .ab-status { display: flex; flex-wrap: wrap; gap: 10px; padding: 14px 24px 18px; border-top: 1px solid var(--garis); }
+    .ab-chip { display: flex; align-items: center; gap: 8px; border: 1px solid var(--garis); border-radius: 30px; padding: 7px 16px 7px 12px; font-size: 14px; }
+    .ab-chip .material-icons { font-size: 20px; }
+    .ab-chip b { font-size: 17px; font-weight: 700; }
+    .ab-terlambat { margin-left: auto; color: var(--teks); padding-right: 8px; transition: background .15s, border-color .15s; }
+    .ab-terlambat > .material-icons:first-child { color: #d9622b; }
+    .ab-terlambat.ada { background: #fff3ec; border-color: #f6c3a8; }
+    .ab-terlambat:hover, .ab-terlambat:focus { color: var(--teks); background: #ffe8db; border-color: #f18a59; text-decoration: none; }
+    .ab-terlambat .ab-panah { color: var(--abu); }
+
+    @media (max-width: 1199px) {
+        .ab-sesi { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 575px) {
+        .ab-kepala, .ab-sesi, .ab-status { padding-left: 14px; padding-right: 14px; }
+        .ab-sesi { gap: 10px; }
+        .ab-kotak { padding: 12px; }
+        .ab-ikon { width: 32px; height: 32px; border-radius: 9px; }
+        .ab-ikon .material-icons { font-size: 18px; }
+        .ab-persen { display: none; }
+        .ab-angka { font-size: 30px; }
+        .ab-angka small { display: block; }
+        .ab-status { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .ab-chip b { margin-left: auto; }
+        .ab-terlambat { grid-column: 1 / -1; margin-left: 0; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .ab-batang span { animation: none; }
+        .ab-kotak { transition: none; }
+    }
 </style>
 <div class="content" id="dashboardPage">
     <div class="container-fluid">
@@ -187,49 +258,88 @@
         </div>
         <div class="row">
             <div class="col-md-12">
-                <div class="card">
-                    <div class="card-header card-header-primary">
-                        <h4 class="card-title"><b>Absensi Siswa</b></h4>
-                        <p class="card-category"><?= esc($labelPeriode); ?></p>
-                    </div>
-                    <div class="card-body">
-                        <div class="row text-center">
-                            <div class="col">
-                                <h4 class="text-success"><b>Hadir</b></h4>
-                                <h3><?= $jumlahKehadiranSiswa['hadir']; ?></h3>
+                <?php
+                $hadir = $jumlahKehadiranSiswa['hadir'];
+                // rentang tanggal: angka dihitung per catatan (siswa x hari), bukan per siswa
+                $totalAbsen = $timeframeRentang ? array_sum($jumlahKehadiranSiswa) : count($siswa);
+                $satuan = $timeframeRentang ? 'catatan' : 'siswa';
+                // dibulatkan ke bawah: 100% hanya bila benar-benar semua
+                $persen = fn($n, $dari) => $dari > 0 ? min(100, (int) floor($n / $dari * 100)) : 0;
+                $sesi = [
+                    ['Masuk', 'login', $jumlahSudahAbsen['masuk'], $totalAbsen, $satuan, 'masuk'],
+                    ['Dzuhur', 'wb_sunny', $jumlahSudahAbsen['dzuhur'], $hadir, 'hadir', 'absen'],
+                    ['Ashar', 'wb_twilight', $jumlahSudahAbsen['ashar'], $hadir, 'hadir', 'absen'],
+                    ['Pulang', 'logout', $jumlahSudahAbsen['pulang'], $hadir, 'hadir', 'pulang'],
+                ];
+                $status = [
+                    ['Hadir', 'check_circle', $hadir, '#0aac23'],
+                    ['Sakit', 'healing', $jumlahKehadiranSiswa['sakit'], '#e39b00'],
+                    ['Izin', 'event_note', $jumlahKehadiranSiswa['izin'], '#2a6fdb'],
+                    ['Alfa', 'cancel', $jumlahKehadiranSiswa['alfa'], '#dc3c3d'],
+                ];
+                $persenHadir = $persen($hadir, $totalAbsen);
+                ?>
+                <section class="ab-panel" aria-labelledby="abJudul">
+                    <header class="ab-kepala">
+                        <div>
+                            <h4 id="abJudul">Absensi Siswa</h4>
+                            <p><i class="material-icons">event</i> <?= esc($labelPeriode); ?></p>
+                        </div>
+                        <div class="ab-hadir">
+                            <div class="ab-cincin" style="--persen:<?= $persenHadir; ?>" role="img" aria-label="Kehadiran <?= $persenHadir; ?> persen">
+                                <span><?= $persenHadir; ?><small>%</small></span>
                             </div>
-                            <div class="col">
-                                <h4 class="text-warning"><b>Sakit</b></h4>
-                                <h3><?= $jumlahKehadiranSiswa['sakit']; ?></h3>
-                            </div>
-                            <div class="col">
-                                <h4 class="text-info"><b>Izin</b></h4>
-                                <h3><?= $jumlahKehadiranSiswa['izin']; ?></h3>
-                            </div>
-                            <div class="col">
-                                <h4 class="text-danger"><b>Alfa</b></h4>
-                                <h3><?= $jumlahKehadiranSiswa['alfa']; ?></h3>
-                            </div>
-                            <div class="col" style="border-left:1px dashed #ddd;">
-                                <h4 class="text-danger"><b>Terlambat</b></h4>
-                                <h3><?= $jumlahTerlambatSiswa; ?></h3>
+                            <div>
+                                <div class="ab-hadir-angka"><?= $hadir; ?> <small>dari <?= $totalAbsen; ?> <?= $satuan; ?></small></div>
+                                <div class="ab-hadir-ket">hadir</div>
                             </div>
                         </div>
+                    </header>
 
-                        <hr class="my-3">
-                        <div class="small text-muted text-center mb-2">Sudah absen</div>
-                        <div class="row text-center">
-                            <?php $jumlahHadir = $jumlahKehadiranSiswa['hadir']; ?>
-                            <?php foreach (['dzuhur' => ['Dzuhur', 'wb_sunny'], 'ashar' => ['Ashar', 'wb_twilight'], 'pulang' => ['Pulang', 'logout']] as $kunci => [$nama, $ikon]) : ?>
-                                <div class="col" <?= $kunci === 'dzuhur' ? '' : 'style="border-left:1px dashed #ddd;"'; ?>>
-                                    <h4 class="text-primary"><i class="material-icons d-none d-sm-inline" style="font-size:18px; vertical-align:text-bottom;"><?= $ikon; ?></i> <b><?= $nama; ?></b></h4>
-                                    <h3><?= $jumlahSudahAbsen[$kunci]; ?></h3>
-                                    <small class="text-muted">dari <?= $jumlahHadir; ?> hadir<?= $jumlahHadir > 0 ? ' (' . (int) round($jumlahSudahAbsen[$kunci] / $jumlahHadir * 100) . '%)' : ''; ?></small>
+                    <div class="ab-sesi">
+                        <?php foreach ($sesi as [$nama, $ikon, $jumlah, $dari, $dasar, $kata]) : ?>
+                            <?php
+                            $p = $persen($jumlah, $dari);
+                            $sisa = max(0, $dari - $jumlah);
+                            if ($dari === 0) [$ket, $jenis] = ['Belum ada data', 'netral'];
+                            elseif ($sisa === 0) [$ket, $jenis] = ['Semua sudah ' . $kata, 'lengkap'];
+                            elseif ($jumlah === 0) [$ket, $jenis] = ['Belum ada yang ' . $kata, 'netral'];
+                            else [$ket, $jenis] = [$sisa . ' belum ' . $kata, 'sisa'];
+                            ?>
+                            <article class="ab-kotak <?= $jumlah === 0 ? 'kosong' : ''; ?>">
+                                <div class="ab-kotak-atas">
+                                    <span class="ab-ikon"><i class="material-icons"><?= $ikon; ?></i></span>
+                                    <span class="ab-nama"><?= $nama; ?></span>
+                                    <span class="ab-persen"><?= $p; ?>%</span>
                                 </div>
-                            <?php endforeach; ?>
-                        </div>
+                                <div class="ab-angka"><?= $jumlah; ?> <small>/ <?= $dari; ?> <?= $dasar; ?></small></div>
+                                <div class="ab-batang" role="progressbar" aria-label="Absen <?= $nama; ?>" aria-valuemin="0" aria-valuemax="100" aria-valuenow="<?= $p; ?>">
+                                    <span style="width:<?= $p; ?>%"></span>
+                                </div>
+                                <div class="ab-ket <?= $jenis; ?>">
+                                    <?php if ($jenis === 'lengkap') : ?><i class="material-icons">done_all</i><?php endif; ?>
+                                    <?= $ket; ?>
+                                </div>
+                            </article>
+                        <?php endforeach; ?>
                     </div>
-                </div>
+
+                    <footer class="ab-status">
+                        <?php foreach ($status as [$nama, $ikon, $jumlah, $warna]) : ?>
+                            <div class="ab-chip">
+                                <i class="material-icons" style="color:<?= $warna; ?>"><?= $ikon; ?></i>
+                                <span><?= $nama; ?></span>
+                                <b><?= $jumlah; ?></b>
+                            </div>
+                        <?php endforeach; ?>
+                        <a class="ab-chip ab-terlambat <?= $jumlahTerlambatSiswa > 0 ? 'ada' : ''; ?>" href="<?= base_url('admin/absen-siswa/terlambat'); ?>" title="Lihat daftar siswa terlambat">
+                            <i class="material-icons">alarm</i>
+                            <span>Terlambat</span>
+                            <b><?= $jumlahTerlambatSiswa; ?></b>
+                            <i class="material-icons ab-panah">chevron_right</i>
+                        </a>
+                    </footer>
+                </section>
             </div>
             <!-- <div class="col-md-6">
                 <div class="card">
