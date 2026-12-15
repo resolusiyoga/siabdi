@@ -220,28 +220,32 @@ class PresensiSiswaModel extends Model implements PresensiInterface
    }
 
    /**
-    * Rekap per hari untuk grafik dashboard: $jumlah hari sekolah terakhir sampai
-    * $hariIni. Hari tanpa satu pun catatan absensi (libur) dilewati; hari ini
-    * selalu disertakan walau belum ada yang absen. Urut dari yang terlama.
+    * Rekap per hari untuk grafik dashboard: maksimal $jumlah hari sekolah terakhir
+    * sampai $sampai (dan tidak sebelum $dari, bila diisi). Hari tanpa satu pun
+    * catatan absensi (libur) dilewati. $selaluSampai: tanggal $sampai tetap
+    * disertakan walau kosong (dipakai untuk "hari ini"). Urut dari yang terlama.
     *
     * @return list<array{tanggal:string, hadir:int, sakit:int, izin:int}>
     */
-   public function rekapHariSekolah(string $hariIni, int $jumlah = 7): array
+   public function rekapHariSekolah(string $sampai, int $jumlah = 7, ?string $dari = null, bool $selaluSampai = true): array
    {
-      $baris = $this->db->table($this->table)
+      $query = $this->db->table($this->table)
          ->select('tb_presensi_siswa.tanggal, '
             . 'SUM(tb_presensi_siswa.id_kehadiran = 1) AS hadir, '
             . 'SUM(tb_presensi_siswa.id_kehadiran = 2) AS sakit, '
             . 'SUM(tb_presensi_siswa.id_kehadiran = 3) AS izin', false)
          ->join('tb_siswa', 'tb_siswa.id_siswa = tb_presensi_siswa.id_siswa')
-         ->where('tb_presensi_siswa.tanggal <=', $hariIni)
+         ->where('tb_presensi_siswa.tanggal <=', $sampai)
          ->groupBy('tb_presensi_siswa.tanggal')
          ->orderBy('tb_presensi_siswa.tanggal', 'DESC')
-         ->limit($jumlah)
-         ->get()->getResultArray();
+         ->limit($jumlah);
+      if ($dari !== null) {
+         $query->where('tb_presensi_siswa.tanggal >=', $dari);
+      }
+      $baris = $query->get()->getResultArray();
 
-      if (($baris[0]['tanggal'] ?? '') !== $hariIni) {
-         array_unshift($baris, ['tanggal' => $hariIni, 'hadir' => 0, 'sakit' => 0, 'izin' => 0]);
+      if ($selaluSampai && ($baris[0]['tanggal'] ?? '') !== $sampai) {
+         array_unshift($baris, ['tanggal' => $sampai, 'hadir' => 0, 'sakit' => 0, 'izin' => 0]);
       }
 
       return array_map(static fn($r) => [

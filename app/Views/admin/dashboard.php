@@ -157,6 +157,24 @@
     /* tooltip kolom paling tepi tidak keluar dari kartu */
     .gr-batang li:first-child .gr-tip { left: 0; transform: none; }
     .gr-batang li:last-child .gr-tip { left: auto; right: 0; transform: none; }
+    .gr-alat { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin: 14px 0 4px; }
+    .gr-alat .gr-legenda { margin: 0; flex-wrap: wrap; }
+    .gr-pilihan { display: flex; border: 1px solid #cfdcc3; border-radius: 30px; overflow: hidden; }
+    .gr-pilihan a { padding: 5px 14px; font-size: 13px; font-weight: 600; color: #386C0B; text-decoration: none; }
+    .gr-pilihan a + a { border-left: 1px solid #cfdcc3; }
+    .gr-pilihan a:hover { background: #f1f6ec; color: #293F14; text-decoration: none; }
+    .gr-pilihan a.aktif { background: #386C0B; color: #fff; }
+    .gr-nihil { text-align: center; color: #66705f; padding: 30px 0; }
+    .gr-gulir { overflow-x: auto; }
+    /* banyak hari: kolom dirapatkan, digulir bila tidak muat */
+    .gr-batang.padat { gap: 2px; }
+    .gr-batang.padat li { flex: 1 0 40px; }
+    .gr-batang.padat .gr-nilai { font-size: 13px; }
+    .gr-batang.padat .gr-hari, .gr-batang.padat .gr-tanggal, .gr-batang.padat .gr-tidak { font-size: 10px; }
+    .gr-batang.padat .gr-tidak { padding: 1px 4px; }
+    .gr-batang.padat .gr-tidak .material-icons { display: none; }
+    .gr-batang.padat li:nth-child(-n+3) .gr-tip { left: 0; right: auto; transform: none; }
+    .gr-batang.padat li:nth-last-child(-n+3) .gr-tip { left: auto; right: 0; transform: none; }
     .gr-kaki { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid #e6ebe1; font-size: 13px; color: #66705f; }
     .gr-kaki a { font-weight: 600; }
     .gr-kaki .material-icons { font-size: 17px; vertical-align: text-bottom; }
@@ -275,6 +293,7 @@
 
                         <form id="formTimeframe" method="get" style="display:flex !important; flex-wrap:wrap; align-items:center; gap:10px; margin:0;">
                             <input type="hidden" name="mode" id="inputMode" value="<?= esc($timeframeMode); ?>">
+                            <input type="hidden" name="grafik" value="<?= (int) $grafikHari; ?>">
 
                             <div class="btn-group" role="group" style="display:flex !important;">
                                 <button type="button" class="btn btn-sm <?= $timeframeMode === 'single' ? 'btn-success' : 'btn-outline-success'; ?>" onclick="pilihModeTimeframe('single')">Tanggal</button>
@@ -543,24 +562,46 @@
                 $rataHadir = ($totalSiswa > 0 && $hariBerdata)
                     ? (int) floor(array_sum(array_column($hariBerdata, 'hadir')) / count($hariBerdata) / $totalSiswa * 100) : null;
                 ?>
-                <section class="gr-panel" aria-labelledby="grJudul">
+                <?php
+                // alamat dashboard dengan pilihan tanggal yang sedang dipakai dipertahankan
+                $alamat = static fn(array $param) => base_url('admin/dashboard') . '?' . http_build_query($param + ['grafik' => $grafikHari]);
+                ?>
+                <section class="gr-panel" id="grafik" aria-labelledby="grJudul">
                     <header class="gr-kepala">
                         <div>
                             <h4 id="grJudul">Kehadiran siswa</h4>
-                            <p><?= count($rekapHarian); ?> hari sekolah terakhir, dari <?= $totalSiswa; ?> siswa. Hari libur tidak ditampilkan.</p>
+                            <p><?= count($rekapHarian); ?> hari sekolah <?= $timeframeRentang ? 'dalam rentang ' . esc($labelPeriode) : 'terakhir'; ?>, dari <?= $totalSiswa; ?> siswa. Hari libur tidak ditampilkan.</p>
                         </div>
                         <?php if ($rataHadir !== null) : ?>
                             <div class="gr-rata"><b><?= $rataHadir; ?>%</b><span>rata-rata hadir sebelum hari ini</span></div>
                         <?php endif; ?>
                     </header>
 
-                    <div class="gr-legenda">
-                        <span><i class="hadir"></i>Hadir</span>
-                        <span><i class="tidak"></i>Tidak hadir</span>
-                        <span><i class="material-icons">person_off</i>jumlah tidak hadir</span>
+                    <div class="gr-alat">
+                        <div class="gr-legenda">
+                            <span><i class="hadir"></i>Hadir</span>
+                            <span><i class="tidak"></i>Tidak hadir</span>
+                            <?php if (count($rekapHarian) > 10) : ?>
+                                <span>angka bawah: tidak hadir</span>
+                            <?php else : ?>
+                                <span><i class="material-icons">person_off</i>jumlah tidak hadir</span>
+                            <?php endif; ?>
+                        </div>
+                        <?php if (!$timeframeRentang) : ?>
+                            <nav class="gr-pilihan" aria-label="Rentang grafik">
+                                <?php foreach ([7, 14, 30] as $n) : ?>
+                                    <a href="<?= esc($alamat(['mode' => 'single', 'tanggal' => $tanggalPilihan, 'grafik' => $n])); ?>#grafik"
+                                        class="<?= $grafikHari === $n ? 'aktif' : ''; ?>" <?= $grafikHari === $n ? 'aria-current="true"' : ''; ?>><?= $n; ?> hari</a>
+                                <?php endforeach; ?>
+                            </nav>
+                        <?php endif; ?>
                     </div>
 
-                    <ol class="gr-batang">
+                    <?php if (empty($rekapHarian)) : ?>
+                        <p class="gr-nihil">Tidak ada absensi pada rentang ini.</p>
+                    <?php endif; ?>
+                    <div class="gr-gulir">
+                    <ol class="gr-batang <?= count($rekapHarian) > 10 ? 'padat' : ''; ?>">
                         <?php foreach ($rekapHarian as $r) : ?>
                             <?php
                             $waktu = strtotime($r['tanggal']);
@@ -574,7 +615,7 @@
                             $ringkas = $kosong ? 'belum ada absensi' : $r['hadir'] . ' hadir, ' . $tidak . ' tidak hadir (sakit ' . $r['sakit'] . ', izin ' . $r['izin'] . ', tanpa keterangan ' . $tanpa . ')';
                             ?>
                             <li class="<?= $iniHariIni ? 'hari-ini' : ''; ?> <?= $kosong ? 'kosong' : ''; ?>">
-                                <a href="<?= base_url('admin/dashboard') . '?mode=single&tanggal=' . $r['tanggal']; ?>" aria-label="<?= esc($hari . ' ' . $tanggalPendek . ': ' . $ringkas); ?>">
+                                <a href="<?= esc($alamat(['mode' => 'single', 'tanggal' => $r['tanggal']])); ?>" aria-label="<?= esc($hari . ' ' . $tanggalPendek . ': ' . $ringkas); ?>">
                                     <span class="gr-nilai"><?= $kosong ? '–' : $r['hadir']; ?></span>
                                     <span class="gr-jalur"><span class="gr-isi" style="height:<?= $tinggi; ?>%"></span></span>
                                     <span class="gr-hari"><?= $iniHariIni ? 'Hari ini' : $hari; ?></span>
@@ -601,9 +642,14 @@
                             </li>
                         <?php endforeach; ?>
                     </ol>
+                    </div>
+                    <script>
+                        // bila batang tidak muat, mulai dari hari terbaru (paling kanan)
+                        (function (g) { g.scrollLeft = g.scrollWidth; })(document.querySelector('#grafik .gr-gulir'));
+                    </script>
 
                     <footer class="gr-kaki">
-                        <span>Klik batang untuk melihat rincian hari itu.</span>
+                        <span>Klik batang untuk melihat rincian hari itu.<?= count($rekapHarian) > 10 ? ' Geser ke samping bila tidak semua hari terlihat.' : ''; ?></span>
                         <a href="<?= base_url('admin/absen-siswa'); ?>"><i class="material-icons">checklist</i> Lihat data</a>
                     </footer>
                 </section>

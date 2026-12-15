@@ -74,6 +74,13 @@ class Dashboard extends BaseController
          $tanggalAwal = $tanggalAkhir = $tanggalPilihan;
       }
 
+      // grafik: jumlah hari sekolah pilihan tombol; mode rentang memakai rentang di atas
+      $grafikHari = (int) $this->request->getVar('grafik');
+      $grafikHari = in_array($grafikHari, [7, 14, 30], true) ? $grafikHari : 7;
+      $rekapHarian = $mode === 'range'
+         ? $this->presensiSiswaModel->rekapHariSekolah($tanggalAkhir, 62, $tanggalAwal, false)
+         : $this->presensiSiswaModel->rekapHariSekolah($today, $grafikHari);
+
       $batasAbsenMasuk = $this->generalSettings->batas_absen_masuk ?? '07:20:00';
       $siswaTerlambatSemua = $this->presensiSiswaModel->getTerlambatByTanggal($tanggalAwal, $batasAbsenMasuk, null, $tanggalAkhir);
 
@@ -89,7 +96,8 @@ class Dashboard extends BaseController
          'dateRange' => $dateRange,
          'dateNow' => $now->toLocalizedString('d MMMM Y'),
 
-         'rekapHarian' => $this->presensiSiswaModel->rekapHariSekolah($now->toDateString()),
+         'rekapHarian' => $rekapHarian,
+         'grafikHari' => $grafikHari,
          'grafikkKehadiranGuru' => $guruKehadiranArray,
 
          // --- kontrol timeframe ---
