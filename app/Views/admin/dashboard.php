@@ -136,16 +136,26 @@
     .gr-legenda i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
     .gr-legenda .hadir { background: #386C0B; }
     .gr-legenda .tidak { background: #e4efd9; }
+    .gr-legenda .garis { width: 18px; height: 3px; border-radius: 3px; background: #eb6834; vertical-align: 3px; }
     .gr-legenda .material-icons { width: auto; height: auto; font-size: 16px; margin-right: 4px; vertical-align: -3px; }
-    .gr-batang { display: flex; align-items: flex-end; gap: 6px; list-style: none; margin: 0; padding: 0; }
+    .gr-batang { --jarak: 6px; display: flex; align-items: flex-end; gap: var(--jarak); list-style: none; margin: 0; padding: 0; }
     .gr-batang li { position: relative; flex: 1 1 0; min-width: 0; }
     .gr-batang a { display: flex; flex-direction: column; align-items: center; padding: 6px 0; border-radius: 10px; color: #1f2a18; text-decoration: none; }
     .gr-batang a:hover, .gr-batang a:focus-visible { background: #f5f8f2; color: #1f2a18; text-decoration: none; }
     .gr-batang a:focus-visible { outline: 2px solid #386C0B; }
-    .gr-nilai { font-size: 18px; font-weight: 700; line-height: 1.2; margin-bottom: 6px; }
-    .gr-jalur { display: flex; flex-direction: column; justify-content: flex-end; width: 100%; max-width: 52px; height: 200px; background: #e4efd9; border-radius: 6px 6px 2px 2px; overflow: hidden; }
+    .gr-nilai { font-size: 18px; font-weight: 700; line-height: 1.2; margin-bottom: 10px; }
+    .gr-area { position: relative; display: flex; justify-content: center; width: 100%; height: 200px; }
+    .gr-jalur { display: flex; flex-direction: column; justify-content: flex-end; width: 100%; max-width: 52px; height: 100%; background: #e4efd9; border-radius: 6px 6px 2px 2px; overflow: hidden; }
     .gr-isi { display: block; width: 100%; background: #386C0B; border-radius: 4px 4px 0 0; animation: grNaik .7s ease-out; }
     @keyframes grNaik { from { height: 0; } }
+    /* persentase di dalam batang, sedikit di bawah puncak agar tidak tertutup titik garis */
+    .gr-persen { position: absolute; left: 50%; transform: translate(-50%, calc(100% + 7px)); color: #fff; font-size: 12px; font-weight: 700; line-height: 1; white-space: nowrap; }
+    .gr-persen.luar { transform: translate(-50%, -9px); color: #1f2a18; }
+    /* garis dari puncak batang ini ke puncak batang berikutnya: selebar satu kolom + jaraknya */
+    .gr-garis { position: absolute; top: 0; left: 50%; width: calc(100% + var(--jarak)); height: 100%; overflow: visible; z-index: 2; pointer-events: none; animation: grMuncul .4s ease-out .6s backwards; }
+    .gr-garis line { stroke: #eb6834; stroke-width: 2.5; stroke-linecap: round; }
+    .gr-simpul { position: absolute; left: 50%; width: 11px; height: 11px; border-radius: 50%; background: #eb6834; border: 2px solid #fff; transform: translate(-50%, 50%); z-index: 3; animation: grMuncul .4s ease-out .6s backwards; }
+    @keyframes grMuncul { from { opacity: 0; } }
     .gr-hari { margin-top: 8px; font-size: 13px; font-weight: 600; white-space: nowrap; }
     .gr-tanggal { font-size: 12px; color: #66705f; white-space: nowrap; }
     .gr-tidak .material-icons { font-size: 14px; margin-right: 2px; vertical-align: -2px; }
@@ -153,14 +163,14 @@
     .gr-batang li.hari-ini a { background: #f5f8f2; }
     .gr-batang li.kosong .gr-nilai, .gr-batang li.kosong .gr-tidak { color: #9aa393; font-weight: 500; }
     .gr-tip { position: absolute; left: 50%; top: 40px; transform: translateX(-50%); z-index: 5; width: 178px; padding: 10px 12px; border-radius: 10px;
-        background: #1f2a18; color: #fff; font-size: 12px; box-shadow: 0 8px 22px rgba(0, 0, 0, .22); pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .12s; }
+        background: #1f2a18; color: #fff; font-size: 12px; box-shadow: 0 8px 22px rgba(0, 0, 0, .22); pointer-events: none; display: none; }
     .gr-tip b { display: block; margin-bottom: 4px; }
     .gr-tip span { display: flex; justify-content: space-between; gap: 8px; }
     .gr-tip em { font-style: normal; font-weight: 700; }
-    .gr-batang li:hover .gr-tip, .gr-batang li:focus-within .gr-tip { opacity: 1; visibility: visible; }
+    .gr-batang li:hover .gr-tip, .gr-batang li:focus-within .gr-tip { display: block; }
     /* tooltip kolom paling tepi tidak keluar dari kartu */
-    .gr-batang li:first-child .gr-tip { left: 0; transform: none; }
-    .gr-batang li:last-child .gr-tip { left: auto; right: 0; transform: none; }
+    .gr-batang li:nth-child(-n+3) .gr-tip { left: 0; right: auto; transform: none; }
+    .gr-batang li:nth-last-child(-n+3) .gr-tip { left: auto; right: 0; transform: none; }
     .gr-alat { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin: 14px 0 4px; }
     .gr-alat .gr-legenda { margin: 0; flex-wrap: wrap; }
     .gr-pilihan { display: flex; border: 1px solid #cfdcc3; border-radius: 30px; overflow: hidden; }
@@ -173,14 +183,14 @@
     .gr-nihil { text-align: center; color: #66705f; padding: 30px 0; }
     .gr-gulir { overflow-x: auto; }
     /* banyak hari: kolom dirapatkan, digulir bila tidak muat */
-    .gr-batang.padat { gap: 2px; }
+    .gr-batang.padat { --jarak: 2px; }
     .gr-batang.padat li { flex: 1 0 40px; }
     .gr-batang.padat .gr-nilai { font-size: 13px; }
+    .gr-batang.padat .gr-persen { font-size: 10px; }
+    .gr-batang.padat .gr-simpul { width: 9px; height: 9px; }
     .gr-batang.padat .gr-hari, .gr-batang.padat .gr-tanggal, .gr-batang.padat .gr-tidak { font-size: 10px; }
     .gr-batang.padat .gr-tidak { padding: 1px 4px; }
     .gr-batang.padat .gr-tidak .material-icons { display: none; }
-    .gr-batang.padat li:nth-child(-n+3) .gr-tip { left: 0; right: auto; transform: none; }
-    .gr-batang.padat li:nth-last-child(-n+3) .gr-tip { left: auto; right: 0; transform: none; }
     .gr-kaki { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid #e6ebe1; font-size: 13px; color: #66705f; }
     .gr-kaki a { font-weight: 600; }
     .gr-kaki .material-icons { font-size: 17px; vertical-align: text-bottom; }
@@ -190,15 +200,17 @@
         .gr-rata b, .gr-rata span { display: inline; }
         .gr-rata b { margin-right: 6px; }
         .gr-tidak .material-icons { font-size: 11px; margin-right: 1px; }
-        .gr-batang { gap: 2px; }
+        .gr-batang { --jarak: 2px; }
+        .gr-persen { font-size: 9px; }
+        .gr-area { height: 160px; }
         .gr-nilai { font-size: 14px; }
-        .gr-jalur { max-width: 30px; height: 160px; }
+        .gr-jalur { max-width: 34px; }
         .gr-hari, .gr-tanggal, .gr-tidak { font-size: 10px; }
         .gr-tidak { padding: 1px 4px; }
     }
 
     @media (prefers-reduced-motion: reduce) {
-        .gr-isi { animation: none; }
+        .gr-isi, .gr-garis, .gr-simpul { animation: none; }
         .ab-batang span { animation: none; }
         .ab-kotak { transition: none; }
     }
@@ -596,6 +608,7 @@
                         <div class="gr-legenda">
                             <span><i class="hadir"></i>Hadir</span>
                             <span><i class="tidak"></i>Tidak hadir</span>
+                            <span><i class="garis"></i>Tren hadir</span>
                             <?php if (count($rekapHarian) > 10) : ?>
                                 <span>angka bawah: tidak hadir</span>
                             <?php else : ?>
@@ -615,9 +628,13 @@
                     <?php if (empty($rekapHarian)) : ?>
                         <p class="gr-nihil">Tidak ada absensi pada rentang ini.</p>
                     <?php endif; ?>
+                    <?php
+                    $puncak = array_map(static fn($r) => $r['hadir'] + $r['sakit'] + $r['izin'] === 0 || $totalSiswa === 0
+                        ? null : min(100, round($r['hadir'] / $totalSiswa * 100, 1)), $rekapHarian);
+                    ?>
                     <div class="gr-gulir">
                     <ol class="gr-batang <?= count($rekapHarian) > 10 ? 'padat' : ''; ?>">
-                        <?php foreach ($rekapHarian as $r) : ?>
+                        <?php foreach ($rekapHarian as $i => $r) : ?>
                             <?php
                             $waktu = strtotime($r['tanggal']);
                             $hari = $namaHari[(int) date('w', $waktu)];
@@ -632,7 +649,19 @@
                             <li class="<?= $iniHariIni ? 'hari-ini' : ''; ?> <?= $kosong ? 'kosong' : ''; ?>">
                                 <a href="<?= esc($alamat(['mode' => 'single', 'tanggal' => $r['tanggal']])); ?>" aria-label="<?= esc($hari . ' ' . $tanggalPendek . ': ' . $ringkas); ?>">
                                     <span class="gr-nilai"><?= $kosong ? '–' : $r['hadir']; ?></span>
-                                    <span class="gr-jalur"><span class="gr-isi" style="height:<?= $tinggi; ?>%"></span></span>
+                                    <span class="gr-area">
+                                        <span class="gr-jalur"><span class="gr-isi" style="height:<?= $tinggi; ?>%"></span></span>
+                                        <?php if ($puncak[$i] !== null) : ?>
+                                            <?php $persenHari = (int) floor($r['hadir'] / $totalSiswa * 100); ?>
+                                            <span class="gr-persen <?= $puncak[$i] < 20 ? 'luar' : ''; ?>" style="bottom:<?= $puncak[$i]; ?>%"><?= $persenHari; ?>%</span>
+                                            <?php if (isset($puncak[$i + 1])) : ?>
+                                                <svg class="gr-garis" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+                                                    <line x1="0" y1="<?= 100 - $puncak[$i]; ?>" x2="100" y2="<?= 100 - $puncak[$i + 1]; ?>" vector-effect="non-scaling-stroke" />
+                                                </svg>
+                                            <?php endif; ?>
+                                            <span class="gr-simpul" style="bottom:<?= $puncak[$i]; ?>%"></span>
+                                        <?php endif; ?>
+                                    </span>
                                     <span class="gr-hari"><?= $iniHariIni ? 'Hari ini' : $hari; ?></span>
                                     <span class="gr-tanggal"><?= $tanggalPendek; ?></span>
                                     <?php if ($kosong) : ?>
