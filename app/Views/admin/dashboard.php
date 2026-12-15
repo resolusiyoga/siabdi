@@ -53,6 +53,10 @@
         margin-bottom: 0;
     }
 
+    /* Tombol Terapkan: gaya tema menggeser ikon ke bawah teks */
+    #dashboardPage .tf-terapkan { display: inline-flex !important; align-items: center; justify-content: center; gap: 6px; margin: 0; }
+    #dashboardPage .tf-terapkan .material-icons { position: static; margin: 0; font-size: 17px; line-height: 1; }
+
     /* ---------- Panel Absensi Siswa ---------- */
     .ab-panel { --hijau: #386C0B; --hijau-tua: #293F14; --jalur: #e4efd9; --teks: #1f2a18; --abu: #66705f; --garis: #e6ebe1;
         background: #fff; border-radius: 16px; box-shadow: 0 2px 14px rgba(41, 63, 20, .10); overflow: hidden; margin-bottom: 20px; color: var(--teks); }
@@ -164,6 +168,8 @@
     .gr-pilihan a + a { border-left: 1px solid #cfdcc3; }
     .gr-pilihan a:hover { background: #f1f6ec; color: #293F14; text-decoration: none; }
     .gr-pilihan a.aktif { background: #386C0B; color: #fff; }
+    .gr-info { display: flex; align-items: flex-start; gap: 8px; margin-top: 12px; padding: 8px 12px; border-radius: 10px; background: #eef4fd; color: #1f3a66; font-size: 13px; }
+    .gr-info .material-icons { font-size: 18px; color: #2a6fdb; flex: none; }
     .gr-nihil { text-align: center; color: #66705f; padding: 30px 0; }
     .gr-gulir { overflow-x: auto; }
     /* banyak hari: kolom dirapatkan, digulir bila tidak muat */
@@ -321,8 +327,8 @@
                                 <input type="date" class="form-control form-control-sm" name="mulai" value="<?= esc($mulaiPilihan); ?>" max="<?= esc($hariIni); ?>">
                                 <label class="mb-0 small text-muted">Sampai</label>
                                 <input type="date" class="form-control form-control-sm" name="akhir" value="<?= esc($akhirPilihan); ?>" max="<?= esc($hariIni); ?>">
-                                <button type="submit" class="btn btn-sm btn-success">
-                                    <i class="material-icons" style="font-size:16px; vertical-align:text-bottom;">check</i> Terapkan
+                                <button type="submit" class="btn btn-sm btn-success tf-terapkan">
+                                    <i class="material-icons">check</i> Terapkan
                                 </button>
                             </div>
                         </form>
@@ -576,6 +582,15 @@
                             <div class="gr-rata"><b><?= $rataHadir; ?>%</b><span>rata-rata hadir sebelum hari ini</span></div>
                         <?php endif; ?>
                     </header>
+
+                    <?php if (!$timeframeRentang && count($rekapHarian) < $grafikHari) : ?>
+                        <?php $awalData = strtotime($rekapHarian[0]['tanggal']); ?>
+                        <div class="gr-info" role="status">
+                            <i class="material-icons">info</i>
+                            Anda memilih <?= (int) $grafikHari; ?> hari, tetapi baru ada <?= count($rekapHarian); ?> hari sekolah:
+                            absensi tercatat sejak <?= date('j', $awalData) . ' ' . $namaBulan[(int) date('n', $awalData)] . ' ' . date('Y', $awalData); ?>.
+                        </div>
+                    <?php endif; ?>
 
                     <div class="gr-alat">
                         <div class="gr-legenda">
