@@ -220,6 +220,39 @@ class PresensiSiswaModel extends Model implements PresensiInterface
    }
 
    /**
+    * Rekap per hari untuk grafik dashboard: $jumlah hari sekolah terakhir sampai
+    * $hariIni. Hari tanpa satu pun catatan absensi (libur) dilewati; hari ini
+    * selalu disertakan walau belum ada yang absen. Urut dari yang terlama.
+    *
+    * @return list<array{tanggal:string, hadir:int, sakit:int, izin:int}>
+    */
+   public function rekapHariSekolah(string $hariIni, int $jumlah = 7): array
+   {
+      $baris = $this->db->table($this->table)
+         ->select('tb_presensi_siswa.tanggal, '
+            . 'SUM(tb_presensi_siswa.id_kehadiran = 1) AS hadir, '
+            . 'SUM(tb_presensi_siswa.id_kehadiran = 2) AS sakit, '
+            . 'SUM(tb_presensi_siswa.id_kehadiran = 3) AS izin', false)
+         ->join('tb_siswa', 'tb_siswa.id_siswa = tb_presensi_siswa.id_siswa')
+         ->where('tb_presensi_siswa.tanggal <=', $hariIni)
+         ->groupBy('tb_presensi_siswa.tanggal')
+         ->orderBy('tb_presensi_siswa.tanggal', 'DESC')
+         ->limit($jumlah)
+         ->get()->getResultArray();
+
+      if (($baris[0]['tanggal'] ?? '') !== $hariIni) {
+         array_unshift($baris, ['tanggal' => $hariIni, 'hadir' => 0, 'sakit' => 0, 'izin' => 0]);
+      }
+
+      return array_map(static fn($r) => [
+         'tanggal' => $r['tanggal'],
+         'hadir'   => (int) $r['hadir'],
+         'sakit'   => (int) $r['sakit'],
+         'izin'    => (int) $r['izin'],
+      ], array_reverse(array_slice($baris, 0, $jumlah)));
+   }
+
+   /**
     * N siswa dengan jam_masuk paling awal pada tanggal tertentu (atau
     * rentang tanggal, kalau $akhir diisi) -- dipakai kartu "Datang
     * Tercepat" di dashboard.

@@ -40,7 +40,6 @@ class Dashboard extends BaseController
       $now = Time::now();
 
       $dateRange = [];
-      $siswaKehadiranArray = [];
       $guruKehadiranArray = [];
 
       for ($i = 6; $i >= 0; $i--) {
@@ -52,12 +51,6 @@ class Dashboard extends BaseController
             $formattedDate = "{$t->getDay()} " . substr($t->toFormattedDateString(), 0, 3);
          }
          array_push($dateRange, $formattedDate);
-         array_push(
-            $siswaKehadiranArray,
-            count($this->presensiSiswaModel
-               ->join('tb_siswa', 'tb_presensi_siswa.id_siswa = tb_siswa.id_siswa', 'left')
-               ->where(['tb_presensi_siswa.tanggal' => "$date", 'tb_presensi_siswa.id_kehadiran' => '1'])->findAll())
-         );
          array_push(
             $guruKehadiranArray,
             count($this->presensiGuruModel
@@ -96,7 +89,7 @@ class Dashboard extends BaseController
          'dateRange' => $dateRange,
          'dateNow' => $now->toLocalizedString('d MMMM Y'),
 
-         'grafikKehadiranSiswa' => $siswaKehadiranArray,
+         'rekapHarian' => $this->presensiSiswaModel->rekapHariSekolah($now->toDateString()),
          'grafikkKehadiranGuru' => $guruKehadiranArray,
 
          // --- kontrol timeframe ---
